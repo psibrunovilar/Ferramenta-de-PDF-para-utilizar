@@ -18,6 +18,8 @@ logo do SEI Pro não são usados na identidade do site.
   o limite de tamanho do órgão), que só funciona dentro da extensão.
 - Textos adaptados para uso geral.
 - Corrigida a ferramenta Organizar, que removia e girava a página errada.
+- Nova ferramenta PDF para Markdown.
+- O OCR lê tabelas sem as bordas, coluna a coluna.
 - Nome, logo e cores próprios; ícones trocados pela versão gratuita do Font Awesome.
 - Política de segurança que só permite conexão com o próprio site.
 
@@ -32,4 +34,5 @@ O histórico do Git separa a importação original das modificações.
 | Tesseract.js e Tesseract | Apache-2.0 |
 | Modelo de português do `tessdata_fast` | Apache-2.0 |
 | `fflate` | MIT |
+| `marked` | MIT |
 | Font Awesome Free 5 | ícones CC BY 4.0, fontes SIL OFL 1.1, código MIT |

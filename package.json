@@ -8,10 +8,11 @@
   "scripts": {
     "build": "node build.mjs",
     "tipos": "tsc --noEmit",
-    "verificar": "npm run tipos && npm run -s verificar:juntar && npm run -s verificar:operacoes && npm run -s verificar:tarjar && npm run -s verificar:icones && npm run -s verificar:classes && npm run -s verificar:texto && npm run -s verificar:ambiente && npm run -s verificar:tokens",
+    "verificar": "npm run tipos && npm run -s verificar:juntar && npm run -s verificar:operacoes && npm run -s verificar:tarjar && npm run -s verificar:markdown && npm run -s verificar:icones && npm run -s verificar:classes && npm run -s verificar:texto && npm run -s verificar:ambiente && npm run -s verificar:tokens",
     "verificar:juntar": "tsx tests/verificar-juntar.ts",
     "verificar:operacoes": "tsx tests/verificar-operacoes.ts",
     "verificar:tarjar": "tsx tests/verificar-tarjar.ts",
+    "verificar:markdown": "tsx tests/verificar-markdown.ts",
     "verificar:icones": "tsx tests/verificar-icones.ts",
     "verificar:classes": "tsx tests/verificar-classes.ts",
     "verificar:texto": "tsx tests/verificar-texto.ts",
@@ -23,6 +24,7 @@
     "@cantoo/pdf-lib": "2.9.1",
     "@fortawesome/fontawesome-free": "5.15.4",
     "fflate": "0.8.3",
+    "marked": "18.4.4",
     "pdfjs-dist": "6.3.289",
     "tesseract.js": "7.0.0"
   },

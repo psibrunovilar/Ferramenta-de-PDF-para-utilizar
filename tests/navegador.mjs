@@ -1,5 +1,5 @@
 /**
- * As nove ferramentas, de ponta a ponta, num navegador de verdade.
+ * As ferramentas, de ponta a ponta, num navegador de verdade.
  *
  * Os outros verificadores exercitam o núcleo em Node. Este sobe o `dist/` numa
  * SUBPASTA (como no GitHub Pages), usa cada ferramenta como um usuário usaria e
@@ -79,7 +79,20 @@ await oficina.setContent(
   '<body style="margin:100px;background:#fff;font:34px Arial;line-height:1.7"><h1>Declaração de residência</h1><p>Declaro para os devidos fins que a informação prestada neste documento é verdadeira.</p></body>',
 );
 const foto = await oficina.screenshot({ type: "jpeg", quality: 100 });
+const relatorio = `<style>body{font:15px Arial}td,th{border:1px solid #000;padding:5px}table{border-collapse:collapse}</style>
+  <h1>Relatório de teste</h1><p>O resultado foi <b>positivo</b>. Contato: ana_lima@exemplo.org, CPF ${CPF}, Fulana de Tal.</p>
+  <h2>Providências</h2><ul><li>Revisar a informação</li><li>Publicar o relatório</li></ul>
+  <table><tr><th>Mês</th><th>Valor</th></tr><tr><td>Janeiro</td><td>1.250,00</td></tr><tr><td>Fevereiro com uma<br>descrição maior</td><td>980,50</td></tr></table>`;
+await oficina.setContent(relatorio);
+const relatorioPdf = await oficina.pdf({ format: "A4", margin: { top: "2cm", left: "2cm", right: "2cm", bottom: "2cm" } });
+await oficina.setContent(`<div style="zoom:2;margin:60px">${relatorio}</div>`);
+const fotoRelatorio = await oficina.screenshot({ type: "jpeg", quality: 90 });
 await oficina.close();
+const docCarimbado = await PDFDocument.create();
+const paginaCarimbada = docCarimbado.addPage([595, 842]);
+paginaCarimbada.drawImage(await docCarimbado.embedJpg(fotoRelatorio), { x: 0, y: 0, width: 595, height: 842 });
+paginaCarimbada.drawText("Folha 12 - assinado eletronicamente", { x: 40, y: 20, size: 8 });
+const carimbado = Buffer.from(await docCarimbado.save());
 const docDigitalizado = await PDFDocument.create();
 const imagem = await docDigitalizado.embedJpg(foto);
 docDigitalizado.addPage([595, 842]).drawImage(imagem, { x: 0, y: 0, width: 595, height: 842 });
@@ -127,7 +140,7 @@ if (TELAS) await mkdir(TELAS, { recursive: true });
 await Promise.all([
   ferramenta("", [], async (aba) => {
     await aba.locator(".fpdf-cartao").first().waitFor();
-    checar("início: nove ferramentas", (await aba.locator(".fpdf-cartao").count()) === 9);
+    checar("início: dez ferramentas", (await aba.locator(".fpdf-cartao").count()) === 10);
     checar("início: rodapé oferece o código-fonte", (await aba.locator("footer a[href*='github.com']").count()) === 2);
     // Prova de que a política de segurança barra o envio, e não só a promete.
     const barrado = await aba.evaluate(() => fetch("https://example.com/").then(() => false, () => true));
@@ -203,6 +216,43 @@ await Promise.all([
   ferramenta("ocr", [pdf("d.pdf", digitalizado)], async (aba) => {
     const [texto] = await lerPdf(await acionarEBaixar(aba, "Tornar pesquisável"));
     checar("ocr: reconheceu o texto, com acentos", /Declaração/.test(texto) && /informação/.test(texto) && /verdadeira/.test(texto), texto);
+  }),
+
+  ferramenta("markdown", [pdf("rel.pdf", relatorioPdf)], async (aba) => {
+    await aba.getByRole("button", { name: "Converter para Markdown" }).click();
+    const campo = aba.locator(".fpdf-md__texto");
+    await campo.waitFor();
+    const md = await campo.inputValue();
+    checar("markdown: títulos, negrito e lista", /^# Relatório de teste$/m.test(md) && /^## Providências$/m.test(md) && md.includes("**positivo**") && /^- Revisar a informação$/m.test(md), md);
+    checar("markdown: tabela", md.includes("| Mês | Valor |") && md.includes("| Janeiro | 1.250,00 |") && md.includes("| Fevereiro com uma descrição maior | 980,50 |"), md);
+    await aba.getByRole("button", { name: "Visualizar" }).click();
+    await aba.locator(".fpdf-md__previa table").waitFor();
+    checar("markdown: a prévia monta a tabela", (await aba.locator(".fpdf-md__previa tbody tr").count()) === 2);
+    await aba.getByRole("button", { name: "Editar" }).click();
+    await aba.getByLabel(/1 CPF/).waitFor();
+    await aba.locator("#md-termos").fill("fulana de tal");
+    await aba.getByRole("button", { name: "Ocultar" }).click();
+    await aba.getByText("3 ocorrências ocultadas.").first().waitFor();
+    const [baixado] = await Promise.all([aba.waitForEvent("download"), aba.getByRole("button", { name: "Baixar .md" }).click()]);
+    const arquivo = await readFile(await baixado.path(), "utf8");
+    checar("markdown: baixa .md sem os dados ocultados",
+      baixado.suggestedFilename() === "rel.md" && arquivo.includes("[CPF omitido]") && !/529|ana_lima|Fulana/.test(arquivo) && arquivo.includes("1.250,00"), arquivo);
+    await aba.getByRole("button", { name: "Desfazer" }).click();
+    await aba.getByLabel(/1 CPF/).waitFor();
+    checar("markdown: a ocultação pode ser desfeita", (await campo.inputValue()) === md);
+  }),
+
+  ferramenta("markdown", [pdf("carimbado.pdf", carimbado)], async (aba) => {
+    await aba.locator("#md-ocr").uncheck();
+    await aba.getByRole("button", { name: "Converter para Markdown" }).click();
+    await aba.getByText("está incompleto").waitFor();
+    checar("markdown: avisa que faltou o conteúdo da imagem", true);
+    await aba.locator("#md-ocr").check();
+    await aba.getByRole("button", { name: "Converter novamente" }).click();
+    await aba.getByText("Texto lido por OCR na página 1").waitFor();
+    const md = await aba.locator(".fpdf-md__texto").inputValue();
+    checar("markdown: lê a digitalização com carimbo em texto", /^#+ Relatório de teste$/m.test(md) && md.includes("Publicar o relatório") && md.includes("Folha 12"), md);
+    checar("markdown: remonta a tabela da imagem", md.includes("| Janeiro | 1.250,00 |") && md.includes("| Fevereiro com uma descrição maior | 980,50 |"), md);
   }),
 
   ferramenta("conferir-pdfa", [pdf("a.pdf", quatroPaginas)], async (aba) => {

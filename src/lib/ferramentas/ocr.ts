@@ -35,8 +35,10 @@ import {
   showText,
 } from "@cantoo/pdf-lib";
 
+import type { PDFPageProxy } from "pdfjs-dist";
 import type { ArquivoEntrada, ProgressoCallback } from "@/types/ferramentas";
 import { comoErroFerramenta, ErroFerramenta } from "./erros";
+import { colunasDasTabelas, retirarLinhas } from "./linhasDaImagem";
 import { conferirCancelamento, OperacaoCancelada } from "./juntar";
 import { higienizarNome, semExtensaoPdf } from "./nomearArquivos";
 import { carregarPdfJs, opcoesDocumento } from "./pdfjs";
@@ -85,13 +87,15 @@ export interface ResultadoOcr {
 }
 
 /** Palavra reconhecida, em coordenadas do canvas rasterizado. */
-interface PalavraOcr {
+export interface PalavraOcr {
   texto: string;
   x0: number;
   y0: number;
   x1: number;
   y1: number;
   confianca: number;
+  /** Linha a que pertence: base e altura comuns às palavras dela. */
+  linha?: { base: number; altura: number };
 }
 
 /** O navegador tem o que este caminho exige? */
@@ -163,6 +167,12 @@ async function criarWorker(
   )) as unknown as WorkerTesseract;
 }
 
+interface LinhaTesseract {
+  words?: unknown[];
+  baseline?: { y0: number; y1: number };
+  rowAttributes?: { rowHeight?: number; row_height?: number };
+}
+
 /**
  * Extrai as palavras com caixa delimitadora do retorno do Tesseract.
  *
@@ -181,7 +191,7 @@ async function criarWorker(
 function extrairPalavras(data: unknown): PalavraOcr[] {
   const palavras: PalavraOcr[] = [];
 
-  const acrescentar = (no: unknown) => {
+  const acrescentar = (no: unknown, linha?: PalavraOcr["linha"]) => {
     const n = no as {
       text?: unknown;
       confidence?: unknown;
@@ -195,27 +205,118 @@ function extrairPalavras(data: unknown): PalavraOcr[] {
       x1: n.bbox.x1,
       y1: n.bbox.y1,
       confianca: typeof n.confidence === "number" ? n.confidence : 0,
+      linha,
     });
   };
 
   const d = data as {
-    blocks?: Array<{ paragraphs?: Array<{ lines?: Array<{ words?: unknown[] }> }> }> | null;
+    blocks?: Array<{ paragraphs?: Array<{ lines?: LinhaTesseract[] }> }> | null;
     words?: unknown[];
   };
 
   for (const bloco of d?.blocks ?? []) {
     for (const paragrafo of bloco?.paragraphs ?? []) {
       for (const linha of paragrafo?.lines ?? []) {
-        for (const palavra of linha?.words ?? []) acrescentar(palavra);
+        const base = linha?.baseline;
+        const altura = linha?.rowAttributes?.rowHeight ?? linha?.rowAttributes?.row_height;
+        const comum = base && altura ? { base: (base.y0 + base.y1) / 2, altura } : undefined;
+        for (const palavra of linha?.words ?? []) acrescentar(palavra, comum);
       }
     }
   }
 
   // Formato antigo do tesseract.js, com `words` no topo. Mantido como recuo
   // para que uma mudança de versão degrade em vez de zerar o resultado.
-  if (palavras.length === 0 && Array.isArray(d?.words)) d.words.forEach(acrescentar);
+  if (palavras.length === 0 && Array.isArray(d?.words)) d.words.forEach((w) => acrescentar(w));
 
   return palavras;
+}
+
+/**
+ * Reconhecimento página a página, com um só worker para o documento inteiro.
+ *
+ * O worker só nasce na primeira página que precisar dele. Quem usa TEM de chamar
+ * `encerrar()`: ele segura o modelo inteiro em memória, e não encerrar deixaria
+ * alguns megabytes presos por uso.
+ */
+export function criarReconhecedor() {
+  let worker: WorkerTesseract | null = null;
+  return {
+    async reconhecer(pagina: PDFPageProxy, dpi: number, cancelado?: () => boolean) {
+      // pdf.js entrega o viewport em pontos a 72 dpi; a escala é a razão.
+      const viewport = pagina.getViewport({ scale: dpi / 72 });
+      const canvas = new OffscreenCanvas(
+        Math.max(1, Math.floor(viewport.width)),
+        Math.max(1, Math.floor(viewport.height)),
+      );
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new ErroFerramenta("NAVEGADOR_SEM_SUPORTE", {});
+
+      await pagina.render({
+        canvas: canvas as unknown as HTMLCanvasElement,
+        canvasContext: ctx as unknown as CanvasRenderingContext2D,
+        viewport,
+      }).promise;
+      conferirCancelamento(cancelado);
+
+      const imagem = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const linhas = retirarLinhas(imagem.data, canvas.width, canvas.height, dpi);
+      ctx.putImageData(imagem, 0, 0);
+
+      worker ??= await criarWorker();
+      const motor = worker;
+      const ler = async (tela: OffscreenCanvas) => {
+        const blob = await tela.convertToBlob({ type: "image/png" });
+        // `blocks: true` NÃO É OPCIONAL AQUI. Por padrão o tesseract.js devolve
+        // apenas `text` corrido e deixa `blocks` em null, e sem a árvore de
+        // blocos não há caixa delimitadora de palavra. O sintoma sem isto é
+        // cruel: o reconhecimento funciona, a confiança vem alta, e mesmo assim
+        // o resultado é "nenhum texto reconhecido".
+        const { data } = await motor.recognize(blob, {}, { blocks: true, text: true });
+        return extrairPalavras(data);
+      };
+
+      const deTabela: PalavraOcr[] = [];
+      for (const c of colunasDasTabelas(linhas, dpi)) {
+        conferirCancelamento(cancelado);
+        const [x, y] = [Math.floor(c.x0), Math.floor(c.y0)];
+        const [w, h] = [Math.ceil(c.x1) - x, Math.ceil(c.y1) - y];
+        if (w < dpi * 0.1 || h < dpi * 0.1) continue;
+        const margem = 20;
+        const recorte = new OffscreenCanvas(w + margem * 2, h + margem * 2);
+        const pincel = recorte.getContext("2d")!;
+        pincel.fillStyle = "white";
+        pincel.fillRect(0, 0, recorte.width, recorte.height);
+        pincel.drawImage(canvas, x, y, w, h, margem, margem, w, h);
+        const dx = x - margem;
+        const dy = y - margem;
+        const linhasVistas = new Map<object, PalavraOcr["linha"]>();
+        for (const p of await ler(recorte)) {
+          if (p.linha && !linhasVistas.has(p.linha)) {
+            linhasVistas.set(p.linha, { ...p.linha, base: p.linha.base + dy });
+          }
+          deTabela.push({
+            ...p, x0: p.x0 + dx, x1: p.x1 + dx, y0: p.y0 + dy, y1: p.y1 + dy,
+            linha: p.linha && linhasVistas.get(p.linha),
+          });
+        }
+        // O que já foi lido sai da página, para não ser lido duas vezes.
+        ctx.fillStyle = "white";
+        ctx.fillRect(x, y, w, h);
+      }
+
+      const palavras = [...(await ler(canvas)), ...deTabela];
+      return { palavras, ...linhas, largura: canvas.width, altura: canvas.height };
+    },
+    async encerrar() {
+      try {
+        await worker?.terminate();
+      } catch {
+        /* encerrar é melhor esforço; não pode derrubar um OCR bem-sucedido */
+      }
+      worker = null;
+    },
+  };
 }
 
 export async function ocrPdf(
@@ -234,7 +335,7 @@ export async function ocrPdf(
     throw new ErroFerramenta("NAVEGADOR_SEM_SUPORTE", {});
   }
 
-  let worker: WorkerTesseract | null = null;
+  const reconhecedor = criarReconhecedor();
 
   try {
     const pdfjs = await carregarPdfJs();
@@ -273,45 +374,15 @@ export async function ocrPdf(
         }
       }
 
-      // pdf.js entrega o viewport em pontos a 72 dpi; a escala é a razão.
-      const escala = dpi / 72;
-      const viewport = pagina.getViewport({ scale: escala });
-      const canvas = new OffscreenCanvas(
-        Math.max(1, Math.floor(viewport.width)),
-        Math.max(1, Math.floor(viewport.height)),
-      );
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new ErroFerramenta("NAVEGADOR_SEM_SUPORTE", {});
-
-      await pagina.render({
-        canvas: canvas as unknown as HTMLCanvasElement,
-        canvasContext: ctx as unknown as CanvasRenderingContext2D,
-        viewport,
-      }).promise;
-
-      conferirCancelamento(cancelado);
-
-      if (!worker) {
-        worker = await criarWorker();
-      }
-
-      const blob = await canvas.convertToBlob({ type: "image/png" });
-      // `blocks: true` NÃO É OPCIONAL AQUI. Por padrão o tesseract.js devolve
-      // apenas `text` corrido e deixa `blocks` em null, e sem a árvore de
-      // blocos não há caixa delimitadora de palavra — ou seja, não há onde
-      // posicionar a camada invisível. O sintoma sem isto é cruel: o
-      // reconhecimento funciona, a confiança vem alta, e mesmo assim o
-      // resultado é "nenhum texto reconhecido".
-      const { data } = await worker.recognize(blob, {}, { blocks: true, text: true });
-      const palavras = extrairPalavras(data);
+      const { palavras, largura, altura } = await reconhecedor.reconhecer(pagina, dpi, cancelado);
 
       const paginaSaida = saida.getPage(i - 1);
       const { width: larguraPt, height: alturaPt } = paginaSaida.getSize();
       // A razão entre o PDF e o que foi rasterizado. Usar `viewport` e não o
       // dpi nominal: o canvas foi arredondado para inteiro, e um pixel de
       // diferença desloca a camada inteira em documento longo.
-      const porPixelX = larguraPt / canvas.width;
-      const porPixelY = alturaPt / canvas.height;
+      const porPixelX = larguraPt / largura;
+      const porPixelY = alturaPt / altura;
 
       paginaSaida.setFont(fonte);
       const [, chaveFonte] = paginaSaida.getFont();
@@ -374,15 +445,6 @@ export async function ocrPdf(
     if (e instanceof ErroFerramenta) throw e;
     throw comoErroFerramenta(e, "FALHA_INESPERADA", { nome: arquivo.nome });
   } finally {
-    // O worker do Tesseract segura o modelo inteiro em memória. Não encerrar
-    // deixaria alguns megabytes presos por uso, e quem processa vários
-    // arquivos seguidos acabaria com a aba morta sem entender por quê.
-    if (worker) {
-      try {
-        await worker.terminate();
-      } catch {
-        /* encerrar é melhor esforço; não pode derrubar um OCR bem-sucedido */
-      }
-    }
+    await reconhecedor.encerrar();
   }
 }

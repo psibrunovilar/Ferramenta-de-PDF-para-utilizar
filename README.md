@@ -1,6 +1,6 @@
 # Ferramentas de PDF
 
-Site com nove ferramentas de PDF que funcionam em qualquer computador, sem
+Site com dez ferramentas de PDF que funcionam em qualquer computador, sem
 instalação. **O documento é processado no navegador e não é enviado a servidor
 nenhum.**
 
@@ -14,14 +14,17 @@ nenhum.**
 | Imagem para PDF | Converte JPG e PNG em um PDF |
 | Numerar páginas | Insere numeração na posição escolhida |
 | OCR | Torna pesquisável um PDF digitalizado, em português |
+| PDF para Markdown | Converte em texto estruturado, com títulos, listas e tabelas, para conferir e editar ao lado do original |
 | Conferir PDF/A | Aponta por que um PDF não é aceito como PDF/A |
 
 A tarja automática é um apoio: confira sempre o documento antes de divulgá-lo.
+A conversão para Markdown também deve ser conferida, sobretudo em tabelas
+complexas e em documentos digitalizados. Figuras não são convertidas.
 
 ## Situação
 
 - [x] Fase 1: as nove ferramentas como site
-- [ ] Fase 2: PDF para Markdown
+- [x] Fase 2: PDF para Markdown
 - [ ] Fase 3: publicação e uso sem conexão
 
 ## Desenvolvimento
@@ -35,7 +38,7 @@ npm run verificar
 ```
 
 O build grava em `dist/` o site pronto para qualquer hospedagem de arquivos
-estáticos. `npm run verificar:navegador` testa as nove ferramentas em um
+estáticos. `npm run verificar:navegador` testa as dez ferramentas em um
 Chromium de verdade e exige o Playwright instalado.
 
 - `publico/`: página, estilos e logo

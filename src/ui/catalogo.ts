@@ -89,6 +89,14 @@ export const CATALOGO: ItemCatalogo[] = [
     carregar: () => import("@/ui/apps/ocr"),
   },
   {
+    slug: "markdown",
+    nome: "PDF para Markdown",
+    resumo: "Transforme o PDF em texto estruturado, com títulos, listas e tabelas, pronto para editar.",
+    icone: "fas fa-file-code",
+    amplo: true,
+    carregar: () => import("@/ui/apps/markdown"),
+  },
+  {
     slug: "conferir-pdfa",
     nome: "Conferir PDF/A",
     resumo: "Descubra por que o seu PDF não é aceito como PDF/A, e o que fazer para corrigir.",
