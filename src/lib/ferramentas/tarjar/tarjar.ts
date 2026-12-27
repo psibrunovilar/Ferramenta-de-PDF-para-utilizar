@@ -497,8 +497,8 @@ export async function tarjarPdf(
       destino.setAuthor("");
       destino.setSubject("");
       destino.setKeywords([]);
-      destino.setCreator("Ferramentas de PDF");
-      destino.setProducer("Ferramentas de PDF");
+      destino.setCreator("PDF Fácil");
+      destino.setProducer("PDF Fácil");
     } else {
       destino.setTitle(origem.getTitle() ?? "");
       destino.setAuthor(origem.getAuthor() ?? "");

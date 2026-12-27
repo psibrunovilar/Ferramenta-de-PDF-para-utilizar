@@ -1,5 +1,5 @@
 /**
- * Ponto de entrada da página Ferramentas de PDF.
+ * Ponto de entrada da página do PDF Fácil.
  *
  * Roteia por FRAGMENTO (`#/juntar`), nao por caminho: e uma página so, e o
  * fragmento nunca vai para servidor nenhum. Uma ferramenta por vez fica montada
@@ -14,7 +14,7 @@ import { lerRota, montarHash } from "@/ui/rota";
 import { criarSemInternet } from "@/ui/semInternet";
 import type { FerramentaMontada } from "@/ui/moldura";
 
-const TITULO_BASE = "Ferramentas de PDF";
+const TITULO_BASE = "PDF Fácil";
 
 /** Onde está o código deste site: a AGPL exige oferecê-lo a quem o usa. */
 const CODIGO_FONTE = "https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar";
@@ -25,7 +25,7 @@ const semInternet = criarSemInternet();
 const conteudo = el("main", { class: "fpdf-conteudo", id: "conteudo" });
 
 /**
- * Titulo: logo, "Ferramentas de PDF" e, dentro de uma ferramenta, "| Juntar PDF".
+ * Titulo: logo, "PDF Fácil" e, dentro de uma ferramenta, "| Juntar PDF".
  * Fica numa linha propria; o botao de voltar vai na barra logo abaixo.
  */
 const tituloFerramenta = el("span", { class: "fpdf-titulo__ferramenta", hidden: true });
@@ -88,7 +88,7 @@ const rodape = el(
   ),
 );
 
-/** Nome da ferramenta no titulo; sem nome, volta a ser so "Ferramentas de PDF". */
+/** Nome da ferramenta no titulo; sem nome, volta a ser so "PDF Fácil". */
 function definirTitulo(nome?: string) {
   tituloFerramenta.hidden = !nome;
   tituloSep.hidden = !nome;

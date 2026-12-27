@@ -1,6 +1,6 @@
 {
-  "name": "Ferramentas de PDF",
-  "short_name": "PDF",
+  "name": "PDF Fácil",
+  "short_name": "PDF Fácil",
   "description": "Ferramentas de PDF que processam o documento no próprio computador.",
   "lang": "pt-BR",
   "start_url": "./",

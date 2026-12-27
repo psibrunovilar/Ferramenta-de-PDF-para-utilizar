@@ -174,7 +174,7 @@ async function prepararSemInternet() {
 }
 
 async function main() {
-  console.log("\nFerramentas de PDF -- build\n");
+  console.log("\nPDF Fácil -- build\n");
   // Recomeça do zero: os nomes dos pedaços carregam um hash do conteúdo, e sem
   // isto a pasta publicada acumularia os de builds anteriores.
   await rm(DIST, { recursive: true, force: true });
