@@ -11,16 +11,14 @@
  * que e o oposto do que se quer antes de protocolar.
  */
 
-import { mensagemDaPonte } from "@/ui/mensagens";
 import { DPI_PADRAO, MAX_PAGINAS_OCR } from "@/lib/ferramentas/tesseract";
 import { el, icone, repor } from "@/ui/dom";
 import { criarFerramenta } from "@/ui/ferramenta";
 import { criarProgresso } from "@/ui/componentes/progresso";
 import { criarRegiaoAnuncio, criarZonaDeArquivos } from "@/ui/componentes/zonaDeArquivos";
 import { criarPainelResultado } from "@/ui/componentes/painelResultado";
-import { ponte } from "@/ui/contexto";
-import { enviarAoProcesso } from "@/ui/enviarAoProcesso";
 import type { FerramentaMontada } from "@/ui/moldura";
+import { mensagemDeErro } from "@/lib/ferramentas/erros";
 import type { ResultadoOcr } from "@/lib/ferramentas/ocr";
 
 export function montar(): FerramentaMontada {
@@ -28,8 +26,6 @@ export function montar(): FerramentaMontada {
   const anuncio = criarRegiaoAnuncio();
   let processando = false;
   let cancelado = false;
-  let enviando = false;
-  let mensagemEnvio: string | null = null;
   let ultimo: { resultado: ResultadoOcr } | null = null;
 
   const erro = el("p", { class: "fpdf-erro", role: "alert", hidden: true });
@@ -43,17 +39,22 @@ export function montar(): FerramentaMontada {
     titulo: "Solte o PDF digitalizado aqui",
     apoio: "ou escolha o arquivo do seu computador",
     rotuloBotao: "Escolher PDF",
-    ajuda: `Um documento por vez, até ${MAX_PAGINAS_OCR} páginas. O reconhecimento roda nesta máquina: o modelo de português já vem com a extensão e nada é enviado para fora.`,
+    ajuda: `Um documento por vez, até ${MAX_PAGINAS_OCR} páginas. O reconhecimento roda nesta máquina e o documento não é enviado para fora.`,
     multiplo: false,
     aoEscolher: async (arquivos) => {
       limpar();
+      f.limparTudo();
       await f.adicionar(arquivos.slice(0, 1));
+      const item = f.estado.itens[0];
+      if (item?.erro) {
+        repor(erro, mensagemDeErro(item.erro, { nome: item.nome }));
+        erro.hidden = false;
+      }
     },
   });
 
   const resultado = criarPainelResultado({
     aoBaixar: () => void baixar(),
-    aoEnviarAoSei: () => void enviarAoSei(),
     aoRecomecar: () => {
       limpar();
       f.limparTudo();
@@ -104,7 +105,7 @@ export function montar(): FerramentaMontada {
           "div",
           { class: "fpdf-opcoes__caixa" },
           pularComTexto,
-          el("label", { for: "ocr-pular" }, "Pular páginas que já tem texto"),
+          el("label", { for: "ocr-pular" }, "Pular páginas que já têm texto"),
         ),
       ),
       el(
@@ -123,7 +124,6 @@ export function montar(): FerramentaMontada {
 
   function limpar() {
     ultimo = null;
-    mensagemEnvio = null;
     relatorio.hidden = true;
     erro.hidden = true;
   }
@@ -166,7 +166,7 @@ export function montar(): FerramentaMontada {
           : `${r.palavrasReconhecidas} palavras reconhecidas em ${r.paginasProcessadas} páginas.`,
       );
     } catch (e) {
-      const { ErroFerramenta, mensagemDeErro } = await import("@/lib/ferramentas/erros");
+      const { ErroFerramenta } = await import("@/lib/ferramentas/erros");
       const { OperacaoCancelada } = await import("@/lib/ferramentas/juntar");
       if (e instanceof OperacaoCancelada) {
         anuncio.anunciar("Reconhecimento cancelado.");
@@ -210,28 +210,6 @@ export function montar(): FerramentaMontada {
     baixarPdf(ultimo.resultado.bytes, ultimo.resultado.nomeArquivo);
   }
 
-  async function enviarAoSei() {
-    if (!ultimo) return;
-    enviando = true;
-    sincronizar();
-    try {
-      await enviarAoProcesso({
-        nome: ultimo.resultado.nomeArquivo,
-        bytes: ultimo.resultado.bytes,
-      });
-      mensagemEnvio = "Documento enviado ao processo.";
-    } catch (e) {
-      // O erro carrega o codigo do que aconteceu, e a mensagem certa vem
-      // dele. A versao anterior descartava o erro e dizia sempre "nao foi
-      // possivel enviar": diante de sessao expirada, o usuario relogava as
-      // cegas -- ou nem isso, porque nao sabia que era esse o problema.
-      mensagemEnvio = `${mensagemDaPonte(e)} O reconhecimento não se perdeu: use Baixar.`;
-    } finally {
-      enviando = false;
-      sincronizar();
-    }
-  }
-
   function sincronizar() {
     const e = f.estado;
     const pronto = e.itens.length === 1 && !e.itens[0]?.erro;
@@ -251,9 +229,6 @@ export function montar(): FerramentaMontada {
         ? [{ nome: ultimo.resultado.nomeArquivo, bytes: ultimo.resultado.bytes }]
         : null,
       bytes: ultimo?.resultado.bytes.byteLength ?? 0,
-      podeEnviarAoSei: ponte().disponivel(),
-      enviando,
-      mensagemEnvio,
     });
     anuncio.anunciar(e.anuncio);
   }

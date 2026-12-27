@@ -7,13 +7,10 @@
  * acessivel do campo, sem simular nada com `role` e `tabindex`. Arrastar e
  * soltar e um atalho por cima disso, nunca o unico caminho.
  *
- * Escrito sem dependencia nova de proposito: a extensao ate embarca uma
- * biblioteca de dropzone, mas carrega-la aqui so para desenhar uma moldura
- * contraria o argumento de uma página que precisa ser leve.
+ * Escrito sem dependencia nova de proposito: a página precisa ser leve.
  */
 
 import { el, icone, repor } from "@/ui/dom";
-import { comCarregamento } from "@/ui/carregando";
 
 export interface OpcoesZona {
   /** Extensoes aceitas, no formato do atributo accept. */
@@ -24,20 +21,12 @@ export interface OpcoesZona {
   rotuloBotao: string;
   ajuda: string;
   aoEscolher: (arquivos: File[]) => void;
-  /**
-   * Trazer documentos do processo aberto no SEI.
-   *
-   * Devolve uma promessa porque a operação fala com o SEI e pode demorar: o
-   * botão fica com indicador de carregamento até ela terminar.
-   */
-  aoTrazerDoSei?: () => void | Promise<void>;
 }
 
 export interface Zona {
   raiz: HTMLElement;
   sincronizar(props: {
     desabilitado?: boolean;
-    podeTrazerDoSei?: boolean;
     /**
      * Já há documento em trabalho.
      *
@@ -61,7 +50,6 @@ export function criarZonaDeArquivos(opcoes: OpcoesZona): Zona {
     rotuloBotao,
     ajuda,
     aoEscolher,
-    aoTrazerDoSei,
   } = opcoes;
 
   const idInput = `zona-arquivos-${++contador}`;
@@ -83,26 +71,6 @@ export function criarZonaDeArquivos(opcoes: OpcoesZona): Zona {
     },
   });
 
-  const botaoSei = aoTrazerDoSei
-    ? el(
-        "button",
-        {
-          type: "button",
-          class: "fpdf-botao fpdf-botao--secundario",
-          hidden: true,
-          onclick: () => {
-            // Ler a árvore de um processo grande leva alguns segundos. Sem o
-            // indicador, a espera parece um clique que não funcionou.
-            void comCarregamento(botaoSei, async () => {
-              await aoTrazerDoSei();
-            });
-          },
-        },
-        icone("fas fa-sitemap"),
-        " Trazer do processo aberto",
-      )
-    : null;
-
   const label = el(
     "label",
     { class: "fpdf-zona__alvo", for: idInput },
@@ -118,7 +86,6 @@ export function criarZonaDeArquivos(opcoes: OpcoesZona): Zona {
     input,
     label,
     el("p", { class: "fpdf-zona__ajuda", id: idAjuda }, ajuda),
-    botaoSei,
   );
 
   // Contador de entrada e saida: `dragleave` dispara ao passar sobre qualquer
@@ -147,13 +114,10 @@ export function criarZonaDeArquivos(opcoes: OpcoesZona): Zona {
 
   return {
     raiz,
-    sincronizar({ desabilitado = false, podeTrazerDoSei = false, recolhida = false }) {
+    sincronizar({ desabilitado = false, recolhida = false }) {
       input.disabled = desabilitado;
       raiz.classList.toggle("fpdf-zona--desabilitada", desabilitado);
       raiz.classList.toggle("fpdf-zona--recolhida", recolhida);
-      // Ausência ESCONDE o controle, não o desabilita: botão cinza sem
-      // explicação é pior que botão inexistente.
-      if (botaoSei) botaoSei.hidden = !podeTrazerDoSei;
     },
   };
 }

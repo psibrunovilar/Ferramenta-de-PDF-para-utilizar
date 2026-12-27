@@ -1,19 +1,14 @@
 #!/usr/bin/env node
 /**
- * Build das Ferramentas de PDF.
+ * Build do site. Gera `dist/`, a pasta que vai para a hospedagem:
  *
- * Gera, a partir de `src/`, os arquivos que a extensao carrega em `dist/`:
- *
- *   dist/js/ferramentas-pdf/app.js         pagina (ESM, com chunks sob demanda)
- *   dist/js/ferramentas-pdf/pdf.worker.js  worker de PDF (IIFE, classico)
- *   dist/js/sei-pro-ferramentaspdf.js      glue injetado no SEI (IIFE, classico)
- *   dist/vendor/ferramentas-pdf/**         assets do pdf.js e do Tesseract
+ *   dist/index.html, css/, icone.svg   copiados de publico/
+ *   dist/js/app.js                     página (ESM, com pedaços sob demanda)
+ *   dist/js/pdf.worker.js              worker de PDF (IIFE, clássico)
+ *   dist/vendor/**                     pdf.js, Tesseract e ícones
  *
  * POR QUE A COPIA DOS ASSETS E PASSO DO BUILD, e nao copia manual: e a unica
  * forma de garantir que o worker e a biblioteca estejam SEMPRE na mesma versao.
- * Copiar a mao exige lembrar de atualizar uma constante de versao junto, e
- * esquecer produz um worker antigo conversando com uma biblioteca nova -- falha
- * que so aparece no navegador do usuario, com o empacotamento passando.
  *
  * Os cmaps do pdf.js (1,6 MB) NAO sao copiados de proposito. Ver `pdfjs.ts`.
  * Do Tesseract vai UMA variante de core (SIMD), nao as tres: as outras custam
@@ -21,16 +16,17 @@
  */
 
 import { build } from "esbuild";
-import { blindarPastas } from "./sem-codigo-remoto.mjs";
+import { blindarPastas } from "./sem-cdn.mjs";
 import { cp, mkdir, rm, stat, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const RAIZ_EXT = resolve(AQUI, "..", "dist");
-const VENDOR = join(RAIZ_EXT, "vendor", "ferramentas-pdf");
-const SAIDA_JS = join(RAIZ_EXT, "js", "ferramentas-pdf");
+const PUBLICO = join(AQUI, "publico");
+const DIST = join(AQUI, "dist");
+const VENDOR = join(DIST, "vendor");
+const SAIDA_JS = join(DIST, "js");
 
 const ALVOS = ["chrome109", "firefox115"];
 
@@ -62,6 +58,12 @@ const ASSETS = [
     de: "node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
     para: "tesseract/core/tesseract-core-simd-lstm.wasm.js",
   },
+  // Ícones (Font Awesome Free 5: os nomes mudaram na versão 6)
+  { de: "node_modules/@fortawesome/fontawesome-free/css/fontawesome.min.css", para: "fontawesome/css/fontawesome.min.css" },
+  { de: "node_modules/@fortawesome/fontawesome-free/css/solid.min.css", para: "fontawesome/css/solid.min.css" },
+  { de: "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2", para: "fontawesome/webfonts/fa-solid-900.woff2" },
+  { de: "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff", para: "fontawesome/webfonts/fa-solid-900.woff" },
+  { de: "node_modules/@fortawesome/fontawesome-free/LICENSE.txt", para: "fontawesome/LICENSE.txt" },
   // Nao vem do npm: o modelo de portugues do tessdata_fast.
   { de: "assets/tesseract/por.traineddata.gz", para: "tesseract/lang/por.traineddata.gz" },
 ];
@@ -83,7 +85,6 @@ function humano(bytes) {
 }
 
 async function copiarAssets() {
-  await rm(VENDOR, { recursive: true, force: true });
   await mkdir(VENDOR, { recursive: true });
   let total = 0;
   for (const { de, para, excluir = [] } of ASSETS) {
@@ -111,26 +112,16 @@ async function copiarAssets() {
 }
 
 async function empacotar() {
-  // Limpa a saida antes de gerar.
-  //
-  // Os nomes de chunk carregam um hash do conteudo, entao cada build deixa os
-  // anteriores para tras: sem isto a pasta acumula dezenas de arquivos orfaos,
-  // que vao para o pacote publicado e atrapalham qualquer diagnostico -- um
-  // erro apontando "chunk-ABC.js" pode ser de um build de dias atras.
-  await rm(SAIDA_JS, { recursive: true, force: true });
   await mkdir(SAIDA_JS, { recursive: true });
 
   const comum = {
     bundle: true,
     minify: true,
     target: ALVOS,
-    // `charset: "ascii"` e o padrao do esbuild e resolve de graca a regra do
-    // projeto: acento em dist/js/*.js precisa sair como \uXXXX, porque UTF-8
-    // cru vira mojibake quando o SEI injeta o script sem charset.
-    charset: "ascii",
+    charset: "utf8",
     logLevel: "warning",
     banner: {
-      js: "/* GERADO por ferramentas-pdf/build.mjs. NAO EDITE ESTE ARQUIVO. Rode: npm run build */",
+      js: "/* GERADO por build.mjs. NAO EDITE. AGPL-3.0: https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar */",
     },
   };
 
@@ -153,42 +144,28 @@ async function empacotar() {
     splitting: false,
   });
 
-  // 3) Glue do SEI: IIFE classico, entra por $.getScript no mundo da pagina.
-  await build({
-    ...comum,
-    entryPoints: [resolve(AQUI, "src/ponte/sei-pro-ferramentaspdf.ts")],
-    outfile: join(RAIZ_EXT, "js", "sei-pro-ferramentaspdf.js"),
-    format: "iife",
-    splitting: false,
-  });
-
-  // 4) Content script do MUNDO ISOLADO: e o unico lado que enxerga chrome.*,
-  //    e por isso e ele quem abre a porta para a pagina da ferramenta.
-  await build({
-    ...comum,
-    entryPoints: [resolve(AQUI, "src/ponte/init-ferramentaspdf.ts")],
-    outfile: join(RAIZ_EXT, "js", "init_ferramentaspdf.js"),
-    format: "iife",
-    splitting: false,
-  });
 }
 
 async function main() {
   console.log("\nFerramentas de PDF -- build\n");
+  // Recomeça do zero: os nomes dos pedaços carregam um hash do conteúdo, e sem
+  // isto a pasta publicada acumularia os de builds anteriores.
+  await rm(DIST, { recursive: true, force: true });
+  await cp(PUBLICO, DIST, { recursive: true });
+  await cp(join(AQUI, "LICENSE"), join(DIST, "LICENSE.txt"));
+  await cp(join(AQUI, "CREDITOS.md"), join(DIST, "CREDITOS.md"));
   console.log("assets:");
   await copiarAssets();
   console.log("\nbundles:");
   await empacotar();
-  // Portao do Manifest V3: nenhuma URL de CDN com codigo dentro do pacote.
+  // Nenhuma URL de CDN com codigo dentro do site: se um caminho deixar de ser
+  // passado, o OCR falha de forma visivel em vez de buscar codigo de terceiro.
   const trocas = await blindarPastas([SAIDA_JS, join(VENDOR, "tesseract")]);
   console.log(`  portao: ${trocas} URL(s) de CDN neutralizada(s), nenhuma sobrou`);
   for (const f of await readdir(SAIDA_JS)) {
-    console.log(`  js/ferramentas-pdf/${f.padEnd(36)} ${humano(await tamanhoDe(join(SAIDA_JS, f))).padStart(8)}`);
+    console.log(`  js/${f.padEnd(49)} ${humano(await tamanhoDe(join(SAIDA_JS, f))).padStart(8)}`);
   }
-  for (const nome of ["sei-pro-ferramentaspdf.js", "init_ferramentaspdf.js"]) {
-    const caminho = join(RAIZ_EXT, "js", nome);
-    console.log(`  js/${nome.padEnd(45)} ${humano(await tamanhoDe(caminho)).padStart(8)}`);
-  }
+  console.log(`\n  site completo: ${humano(await tamanhoDe(DIST))}`);
   console.log("\nok\n");
 }
 

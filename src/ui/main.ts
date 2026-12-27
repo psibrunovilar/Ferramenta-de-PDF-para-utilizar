@@ -1,54 +1,47 @@
 /**
  * Ponto de entrada da página Ferramentas de PDF.
  *
- * Roteia por FRAGMENTO (`#/juntar`), nao por caminho: e uma página so, dentro
- * da extensao, e o fragmento nunca vai para servidor nenhum. Uma ferramenta por
- * vez fica montada -- as nove coexistindo segurariam facilmente centenas de
- * megabytes de bytes de documentos ja fechados.
+ * Roteia por FRAGMENTO (`#/juntar`), nao por caminho: e uma página so, e o
+ * fragmento nunca vai para servidor nenhum. Uma ferramenta por vez fica montada
+ * -- as nove coexistindo segurariam facilmente centenas de megabytes de
+ * documentos ja fechados.
  */
 
 import { CATALOGO, porSlug, type ItemCatalogo } from "@/ui/catalogo";
 import { el, icone, repor } from "@/ui/dom";
-import { aoMudarPerfil, ponte } from "@/ui/contexto";
-import { conectarAoSei } from "@/ponte/cliente";
-import { identidadeDoProduto, manifestAtual } from "@/ui/identidade";
+import { recursoDoSite } from "@/plataforma/recursos";
 import { lerRota, montarHash } from "@/ui/rota";
 import type { FerramentaMontada } from "@/ui/moldura";
 
 const TITULO_BASE = "Ferramentas de PDF";
 
+/** Onde está o código deste site: a AGPL exige oferecê-lo a quem o usa. */
+const CODIGO_FONTE = "https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar";
+const CODIGO_ORIGEM = "https://github.com/SEI-Pro/sei-pro";
+
 const conteudo = el("main", { class: "fpdf-conteudo", id: "conteudo" });
 
-const produto = identidadeDoProduto(manifestAtual());
-
 /**
- * Titulo: logo e nome do produto, como na pagina de opcoes ("SEI Pro | Ferramentas
- * de PDF") e, dentro de uma ferramenta, "| Juntar PDF". Fica numa linha propria;
- * os controles da pagina vao na barra logo abaixo.
+ * Titulo: logo, "Ferramentas de PDF" e, dentro de uma ferramenta, "| Juntar PDF".
+ * Fica numa linha propria; o botao de voltar vai na barra logo abaixo.
  */
 const tituloFerramenta = el("span", { class: "fpdf-titulo__ferramenta", hidden: true });
 const tituloSep = el("span", { class: "fpdf-titulo__sep", "aria-hidden": "true", hidden: true }, "|");
 const tituloBarra = el(
   "h1",
   {},
-  el("span", { class: "fpdf-titulo__marca" }, produto.nome),
-  " ",
-  el("span", { class: "fpdf-titulo__sep", "aria-hidden": "true" }, "|"),
-  " ",
   el("span", { class: "fpdf-titulo__base" }, TITULO_BASE),
   " ",
   tituloSep,
   " ",
   tituloFerramenta,
 );
-const destino = el("span", { class: "fpdf-destino", hidden: true });
 
 const voltar = el(
   "button",
   {
     type: "button",
     class: "fpdf-botao fpdf-botao--secundario fpdf-cabecalho__voltar",
-    hidden: true,
     onclick: () => irPara(""),
   },
   icone("fas fa-arrow-left"),
@@ -61,21 +54,35 @@ const cabecalho = el(
   el(
     "div",
     { class: "fpdf-largura fpdf-cabecalho__in" },
-    el("img", { class: "fpdf-cabecalho__logo", src: produto.logo, alt: "", width: 32, height: 32 }),
+    el("img", { class: "fpdf-cabecalho__logo", src: recursoDoSite("icone.svg"), alt: "", width: 32, height: 32 }),
     tituloBarra,
   ),
 );
 
-/** Barra de acoes (voltar e destino do SEI). So existe quando ha algo para mostrar. */
+/** Barra de acoes. So existe dentro de uma ferramenta. */
 const barra = el(
   "nav",
   { class: "fpdf-barra", "aria-label": "Ações da página", hidden: true },
-  el("div", { class: "fpdf-largura fpdf-barra__in" }, voltar, el("span", { class: "fpdf-cabecalho__espaco" }), destino),
+  el("div", { class: "fpdf-largura fpdf-barra__in" }, voltar),
 );
 
-function atualizarBarra() {
-  barra.hidden = voltar.hidden && destino.hidden;
-}
+/**
+ * Autoria, licença e código-fonte. NÃO REMOVER: a AGPL-3.0 exige que quem usa o
+ * site pela rede tenha acesso ao código da versão em uso (seção 13).
+ */
+const rodape = el(
+  "footer",
+  { class: "fpdf-rodape" },
+  el(
+    "div",
+    { class: "fpdf-largura" },
+    "Software livre, licença AGPL-3.0. ",
+    el("a", { href: CODIGO_FONTE, target: "_blank", rel: "noopener noreferrer" }, "Código-fonte deste site"),
+    ". Criado a partir do projeto ",
+    el("a", { href: CODIGO_ORIGEM, target: "_blank", rel: "noopener noreferrer" }, "SEI Pro"),
+    ", sem vínculo oficial com ele.",
+  ),
+);
 
 /** Nome da ferramenta no titulo; sem nome, volta a ser so "Ferramentas de PDF". */
 function definirTitulo(nome?: string) {
@@ -89,12 +96,10 @@ let montada: FerramentaMontada | null = null;
 /**
  * O selo de privacidade.
  *
- * A afirmacao e forte porque e verificavel: os arquivos do motor de PDF e do
- * reconhecimento de texto vem dentro da extensao, nao ha permissao de acesso a
- * sites, e a página funciona com a maquina desconectada. Nao dizemos "o arquivo
- * nao sai desta página" -- quando voce traz um documento do processo, os bytes
- * atravessam de uma aba para outra dentro do proprio navegador. O que nao
- * acontece, em nenhum caso, e o arquivo sair do computador.
+ * A afirmação é verificável: a política de segurança do `index.html` só permite
+ * conexão com o próprio site, que é estático e não tem para onde receber
+ * arquivo. NÃO dizer que funciona sem internet enquanto não houver cache
+ * offline: as ferramentas são baixadas sob demanda.
  */
 function selo(): HTMLElement {
   return el(
@@ -108,12 +113,12 @@ function selo(): HTMLElement {
         "p",
         {},
         el("strong", {}, "Tudo acontece no seu computador. "),
-        "Nenhum arquivo é enviado para servidor nenhum — nem nosso, nem de terceiros. O processamento roda inteiro no seu navegador, e as ferramentas continuam funcionando com a máquina desconectada da internet.",
+        "Nenhum arquivo é enviado para servidor nenhum — nem nosso, nem de terceiros. O processamento roda inteiro no seu navegador: a internet só é usada para carregar esta página.",
       ),
       el(
         "p",
         {},
-        "Nada é guardado: ao fechar esta aba, os documentos saem da memória. Não há registro do que você abriu, nem envio de estatísticas de uso.",
+        "Nada é guardado: ao fechar esta aba, os documentos saem da memória. Este site não registra o que você abriu, não usa cookies e não envia estatísticas de uso.",
       ),
     ),
   );
@@ -161,9 +166,8 @@ async function montarFerramenta(item: ItemCatalogo) {
   repor(conteudo, selo(), montada.raiz);
 }
 
-/** Navega preservando os parametros de conexao com o SEI. */
 function irPara(slug: string) {
-  window.location.hash = montarHash(slug, lerRota().parametros);
+  window.location.hash = montarHash(slug);
 }
 
 async function rotear() {
@@ -172,53 +176,32 @@ async function rotear() {
   montada?.destruir();
   montada = null;
 
-  const { slug, parametros } = lerRota();
+  const slug = lerRota();
   const item = slug ? porSlug(slug) : undefined;
 
   if (!item) {
     conteudo.classList.remove("fpdf-conteudo--amplo");
     document.body.classList.remove("fpdf-body--amplo");
-    document.title = `${TITULO_BASE} | SEI Pro`;
+    document.title = TITULO_BASE;
     definirTitulo();
-    voltar.hidden = true;
-    atualizarBarra();
+    barra.hidden = true;
     montarHub();
-    // Slug desconhecido volta para o hub, mas os parametros de conexao ficam:
-    // limpar o fragmento inteiro derrubaria a ponte com o SEI.
-    if (slug) window.location.hash = montarHash("", parametros);
+    if (slug) window.location.hash = montarHash("");
     return;
   }
 
   document.title = `${item.nome} | ${TITULO_BASE}`;
   definirTitulo(item.nome);
-  voltar.hidden = false;
-  atualizarBarra();
+  barra.hidden = false;
   await montarFerramenta(item);
 }
 
 function iniciar() {
   document.body.classList.add("fpdf", "fpdf-body");
-  document.body.append(cabecalho, barra, conteudo);
+  document.body.append(cabecalho, barra, conteudo, rodape);
 
   window.addEventListener("hashchange", () => void rotear());
   window.addEventListener("beforeunload", () => montada?.destruir());
-
-  // A faixa de destino so aparece quando ha um SEI do outro lado -- ausencia
-  // esconde o controle, nao mostra um campo vazio.
-  aoMudarPerfil((perfil) => {
-    const teto = perfil.limites.bytesPorArquivo;
-    if (ponte().disponivel() && teto) {
-      destino.hidden = false;
-      repor(destino, `Limite deste órgão: ${(teto / (1024 * 1024)).toFixed(0)} MB`);
-    } else {
-      destino.hidden = true;
-    }
-    atualizarBarra();
-  });
-
-  // Se a página foi aberta pelo SEI, ele se apresenta em seguida. Sem isso, a
-  // página simplesmente funciona sozinha, com as integracoes escondidas.
-  conectarAoSei();
 
   void rotear();
 }

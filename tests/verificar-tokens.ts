@@ -1,8 +1,7 @@
 /**
- * Verificação dos tokens de design compartilhados (dist/css/seipro-ui.css).
+ * Verificação dos tokens de design compartilhados (publico/css/tokens.css).
  *
- * POR QUE ISTO EXISTE: a folha das Ferramentas de PDF e a da página de opções
- * usam as mesmas variáveis de cor, e o tema escuro só funciona se TODA cor da
+ * POR QUE ISTO EXISTE: o tema escuro só funciona se TODA cor da
  * interface vier delas. Uma `var(--x)` sem definição é declaração inválida: a
  * borda ou o fundo some sem erro nenhum (já aconteceu aqui, com `--line`). E um
  * `#hex` solto numa regra fica claro no tema escuro: caixa branca num fundo
@@ -14,8 +13,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-const CSS = resolve(AQUI, "..", "..", "dist", "css");
-const HTML = resolve(AQUI, "..", "..", "dist", "html");
+const PUBLICO = resolve(AQUI, "..", "publico");
+const CSS = resolve(PUBLICO, "css");
 
 let passou = 0;
 let falhou = 0;
@@ -37,11 +36,11 @@ console.log("\n== tokens compartilhados ==");
 
 let ui = "";
 try {
-  ui = ler(resolve(CSS, "seipro-ui.css"));
+  ui = ler(resolve(CSS, "tokens.css"));
 } catch {
   /* o teste abaixo acusa */
 }
-checar("dist/css/seipro-ui.css existe", ui.length > 0);
+checar("publico/css/tokens.css existe", ui.length > 0);
 
 const uiLimpo = sem(ui);
 const iDark = uiLimpo.indexOf("prefers-color-scheme: dark");
@@ -68,7 +67,6 @@ const PRIMEIRA_DE_FORA = new Set([
 
 const arquivos: Array<[string, string]> = [
   ["ferramentas-pdf.css", ler(resolve(CSS, "ferramentas-pdf.css"))],
-  ["page.css (opcoes)", ler(resolve(HTML, "page.css"))],
 ];
 const definidasEmQualquer = new Set<string>([...definidasClaro, ...definidasEscuro]);
 for (const [, css] of arquivos) for (const n of nomes(sem(css))) definidasEmQualquer.add(n);
@@ -96,15 +94,10 @@ checar(
 );
 checar("a folha nao usa mais as variaveis antigas fora do remapeamento", !/var\(--(ink|ink-2|ink-3|line|line-forte|bg|bg-2|blue)\b/.test(pdfCss), "ainda ha var(--ink/--line/--bg/--blue)");
 
-console.log("\n== as duas paginas carregam os tokens ==");
-const link = /<link[^>]+seipro-ui\.css/;
-const antesDoProprio = (html: string, proprio: string) => {
-  const a = html.search(link);
-  const b = html.indexOf(proprio);
-  return a !== -1 && b !== -1 && a < b;
-};
-checar("options.html: seipro-ui.css antes do page.css", antesDoProprio(ler(resolve(HTML, "options.html")), "page.css"));
-checar("ferramentas-pdf.html: seipro-ui.css antes do ferramentas-pdf.css", antesDoProprio(ler(resolve(HTML, "ferramentas-pdf.html")), "ferramentas-pdf.css"));
+console.log("\n== a pagina carrega os tokens antes da folha ==");
+const html = ler(resolve(PUBLICO, "index.html"));
+const posTokens = html.indexOf("css/tokens.css");
+checar("tokens.css vem antes de ferramentas-pdf.css", posTokens !== -1 && posTokens < html.indexOf("css/ferramentas-pdf.css"));
 
 console.log(`\n${passou} ok, ${falhou} falha(s)\n`);
 process.exit(falhou ? 1 : 0);

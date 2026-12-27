@@ -10,21 +10,16 @@
  * `destruir()` revoga todos.
  */
 
-import { mensagemDaPonte } from "@/ui/mensagens";
 import { el, icone, repor } from "@/ui/dom";
 import { criarFerramenta } from "@/ui/ferramenta";
 import { criarProgresso } from "@/ui/componentes/progresso";
 import { criarRegiaoAnuncio, criarZonaDeArquivos } from "@/ui/componentes/zonaDeArquivos";
 import { criarPainelResultado } from "@/ui/componentes/painelResultado";
-import { ponte } from "@/ui/contexto";
-import { enviarAoProcesso } from "@/ui/enviarAoProcesso";
 import type { FerramentaMontada } from "@/ui/moldura";
+import { mensagemDeErro } from "@/lib/ferramentas/erros";
+import { opcoesDaOrganizacao, type PaginaOrganizada } from "@/ui/apps/organizarOpcoes";
 
-interface Pagina {
-  /** Indice ORIGINAL da página, base 1. E o que o nucleo espera em `ordem`. */
-  original: number;
-  giro: number;
-  removida: boolean;
+interface Pagina extends PaginaOrganizada {
   miniatura?: string;
 }
 
@@ -37,8 +32,6 @@ export function montar(): FerramentaMontada {
   let paginas: Pagina[] = [];
   const urls: string[] = [];
   let carregando = false;
-  let enviando = false;
-  let mensagemEnvio: string | null = null;
 
   const grade = el("div", { class: "fpdf-paginas", hidden: true });
   const progresso = criarProgresso(() => f.cancelar());
@@ -51,7 +44,8 @@ export function montar(): FerramentaMontada {
     ajuda: "Um documento por vez. Você verá as páginas para reordenar, girar ou remover.",
     multiplo: false,
     aoEscolher: async (arquivos) => {
-      await f.limparTudo();
+      limparPaginas();
+      f.limparTudo();
       await f.adicionar(arquivos.slice(0, 1));
       await gerarMiniaturas();
     },
@@ -59,7 +53,6 @@ export function montar(): FerramentaMontada {
 
   const resultado = criarPainelResultado({
     aoBaixar: () => void f.baixar("paginas-organizadas"),
-    aoEnviarAoSei: () => void enviarAoSei(),
     aoRecomecar: () => {
       limparPaginas();
       f.limparTudo();
@@ -86,7 +79,7 @@ export function montar(): FerramentaMontada {
       el(
         "p",
         { class: "fpdf-ferramenta__descricao" },
-        "Reordene, gire e remova páginas antes de protocolar.",
+        "Reordene, gire e remova páginas do documento.",
       ),
     ),
     anuncio.raiz,
@@ -147,7 +140,6 @@ export function montar(): FerramentaMontada {
   function limparPaginas() {
     for (const url of urls.splice(0)) URL.revokeObjectURL(url);
     paginas = [];
-    mensagemEnvio = null;
   }
 
   async function aplicar() {
@@ -157,35 +149,7 @@ export function montar(): FerramentaMontada {
       erro.hidden = false;
       return;
     }
-    mensagemEnvio = null;
-    const rotacoes: Record<number, number> = {};
-    ativas.forEach((p, i) => {
-      if (p.giro % 360 !== 0) rotacoes[i + 1] = ((p.giro % 360) + 360) % 360;
-    });
-    await f.processar("organizar", {
-      ordem: ativas.map((p) => p.original),
-      rotacoes: Object.keys(rotacoes).length ? rotacoes : undefined,
-    });
-  }
-
-  async function enviarAoSei() {
-    const saidas = f.estado.resultado?.saidas;
-    if (!saidas?.length) return;
-    enviando = true;
-    sincronizar();
-    try {
-      for (const s of saidas) await enviarAoProcesso({ nome: s.nome, bytes: s.bytes });
-      mensagemEnvio = "Documento enviado ao processo.";
-    } catch (e) {
-      // O erro carrega o codigo do que aconteceu, e a mensagem certa vem
-      // dele. A versao anterior descartava o erro e dizia sempre "nao foi
-      // possivel enviar": diante de sessao expirada, o usuario relogava as
-      // cegas -- ou nem isso, porque nao sabia que era esse o problema.
-      mensagemEnvio = mensagemDaPonte(e);
-    } finally {
-      enviando = false;
-      sincronizar();
-    }
+    await f.processar("organizar", { ...opcoesDaOrganizacao(paginas) });
   }
 
   function cartaoDaPagina(p: Pagina, indice: number) {
@@ -286,16 +250,16 @@ export function montar(): FerramentaMontada {
       carregando ? "Lendo páginas..." : `Aplicar alterações (${ativas} de ${paginas.length})`,
     );
 
-    if (!e.resultado) mensagemEnvio = mensagemEnvio ?? null;
-    erro.hidden = !e.erroGeral;
-    if (e.erroGeral) repor(erro, e.erroGeral);
+    // Um documento que não abre (com senha, por exemplo) precisa dizer por quê:
+    // sem isto a tela ficava parada, sem páginas e sem explicação.
+    const item = e.itens[0];
+    const textoErro = e.erroGeral ?? (item?.erro ? mensagemDeErro(item.erro, { nome: item.nome }) : null);
+    erro.hidden = !textoErro;
+    if (textoErro) repor(erro, textoErro);
 
     resultado.sincronizar({
       saidas: e.resultado?.saidas ?? null,
       bytes: e.resultado?.bytes ?? 0,
-      podeEnviarAoSei: ponte().disponivel(),
-      enviando,
-      mensagemEnvio,
     });
     anuncio.anunciar(e.anuncio);
   }

@@ -17,5 +17,5 @@
     }
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "build.mjs"],
-  "exclude": ["node_modules", "vendor"]
+  "exclude": ["node_modules", "dist"]
 }

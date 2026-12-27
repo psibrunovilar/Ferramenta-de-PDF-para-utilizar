@@ -4,9 +4,8 @@
  * NAO USA A MOLDURA porque nao transforma nada: le o documento e explica o que
  * encontrou. Nao ha botao de baixar, nem de enviar ao processo.
  *
- * E DE PROPOSITO QUE NAO EXISTE "CONVERTER PARA PDF/A". Converter de verdade
- * exigiria Ghostscript ou mupdf, que sao AGPL, e um conversor pela metade e
- * pior que nenhum: entregaria um arquivo que parece PDF/A, passa no olho do
+ * E DE PROPOSITO QUE NAO EXISTE "CONVERTER PARA PDF/A". Um conversor pela metade
+ * e pior que nenhum: entregaria um arquivo que parece PDF/A, passa no olho do
  * usuario e e recusado pelo orgao depois do prazo.
  *
  * Pela mesma razao o resultado NUNCA diz "este arquivo e PDF/A". As checagens
@@ -139,7 +138,7 @@ export function montar(): FerramentaMontada {
       el(
         "p",
         { class: "fpdf-pdfa__ressalva" },
-        "Estas verificações são necessárias, não suficientes: elas apontam os motivos mais comuns de recusa, mas não substituem um validador completo de PDF/A. Esta ferramenta não converte arquivos — converter de verdade exige software que não pode ser distribuído aqui, e um conversor pela metade entregaria um arquivo que só seria recusado depois do prazo.",
+        "Estas verificações são necessárias, não suficientes: elas apontam os motivos mais comuns de recusa, mas não substituem um validador completo de PDF/A. Esta ferramenta não converte arquivos: um conversor incompleto entregaria um arquivo que só seria recusado depois do prazo.",
       ),
     );
     anuncio.anunciar(`${cabecalho} ${veredito}`);

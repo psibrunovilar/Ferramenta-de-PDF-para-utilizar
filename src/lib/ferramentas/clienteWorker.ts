@@ -9,7 +9,7 @@
  * o usuário não fica sabendo da diferença, exceto pela aba menos responsiva.
  */
 
-import { recursoDaExtensao } from "@/plataforma/recursos";
+import { recursoDoSite } from "@/plataforma/recursos";
 import type { CodigoErroFerramenta } from "@/types/ferramentas";
 import { ErroFerramenta } from "./erros";
 import { OperacaoCancelada } from "./juntar";
@@ -41,7 +41,7 @@ function obterWorker(): Worker | null {
   if (worker) return worker;
   try {
     // O worker é um arquivo PRÓPRIO, emitido pelo build como segunda entrada, e
-    // referenciado pela URL do pacote da extensão.
+    // referenciado pela URL do site.
     //
     // NÃO usar `new URL("./pdf.worker.ts", import.meta.url)` aqui: essa forma é
     // reconhecida por empacotadores que emitem o worker sozinhos, e o esbuild
@@ -51,8 +51,8 @@ function obterWorker(): Worker | null {
     //
     // Worker CLÁSSICO, sem `type: "module"`, de propósito: o build emite este
     // arquivo em IIFE, e o Firefox só aceita module worker a partir da 114,
-    // enquanto a extensão ainda publica MV2 para o Gecko.
-    worker = new Worker(recursoDaExtensao("js/ferramentas-pdf/pdf.worker.js"));
+    // e não há motivo para excluir versões anteriores.
+    worker = new Worker(recursoDoSite("js/pdf.worker.js"));
     return worker;
   } catch {
     workerIndisponivel = true;

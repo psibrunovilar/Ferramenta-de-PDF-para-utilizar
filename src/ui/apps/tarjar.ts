@@ -31,9 +31,6 @@ import { criarPainelResultado } from "@/ui/componentes/painelResultado";
 import { criarPaginaTarjar, type PaginaTarjar } from "@/ui/tarjar/paginaTarjar";
 import { instalarMedidorDeTexto, desinstalarMedidorDeTexto } from "@/ui/tarjar/medidor";
 import { confirmarTarja } from "@/ui/tarjar/confirmar";
-import { ponte } from "@/ui/contexto";
-import { enviarAoProcesso } from "@/ui/enviarAoProcesso";
-import { mensagemDaPonte } from "@/ui/mensagens";
 import type { FerramentaMontada } from "@/ui/moldura";
 
 const ESCALAS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -59,8 +56,6 @@ export function montar(): FerramentaMontada {
   let modo: "marcar" | "desenhar" = "marcar";
   let realce: string | null = null;
   let cancelado = false;
-  let enviando = false;
-  let mensagemEnvio: string | null = null;
   let observador: IntersectionObserver | null = null;
   /** Para saber quando o resultado aparece e a área de preview precisa ceder espaço. */
   let tinhaResultado = false;
@@ -93,12 +88,10 @@ export function montar(): FerramentaMontada {
       "Um documento por vez. O arquivo é lido nesta máquina: nada é enviado para servidor nenhum.",
     multiplo: false,
     aoEscolher: (arquivos) => void abrir(arquivos[0]),
-    aoTrazerDoSei: () => trazerDoProcesso(),
   });
 
   const resultado = criarPainelResultado({
     aoBaixar: () => void baixar(),
-    aoEnviarAoSei: () => void enviarAoSei(),
     aoRecomecar: () => reiniciar(),
   });
 
@@ -136,41 +129,6 @@ export function montar(): FerramentaMontada {
     sincronizar();
   }
 
-  /**
-   * Traz um documento do processo aberto no SEI.
-   *
-   * O Tarjar trabalha um documento por vez, então a escolha é única: trazer
-   * dois substituiria o primeiro sem aviso, e perder marcações já feitas é
-   * pior que pedir para repetir a operação.
-   */
-  async function trazerDoProcesso() {
-    try {
-      const docs = await ponte().listarDocumentos();
-      const baixaveis = docs.filter((d) => d.baixavel);
-      if (baixaveis.length === 0) {
-        despachar({
-          tipo: "erro",
-          mensagem: "Nenhum documento externo em PDF foi encontrado neste processo.",
-        });
-        return;
-      }
-
-      const { escolherDocumentosDoProcesso } = await import(
-        "@/ui/componentes/escolherDocumentos"
-      );
-      const escolhidos = await escolherDocumentosDoProcesso(baixaveis, { unico: true });
-      if (!escolhidos.length) return;
-
-      despachar({ tipo: "abrindo", nome: escolhidos[0].nome });
-      const trazido = await ponte().obterPdf(escolhidos[0].id, (fracao) =>
-        despachar({ tipo: "analisando", feito: Math.round(fracao * 100), total: 100 }),
-      );
-      await abrirBytes(trazido.nome, trazido.bytes);
-    } catch (e) {
-      despachar({ tipo: "erro", mensagem: mensagemDaPonte(e) });
-    }
-  }
-
   // ---- abrir ----
 
   async function abrir(arquivoEscolhido: File) {
@@ -179,7 +137,7 @@ export function montar(): FerramentaMontada {
     await abrirBytes(arquivoEscolhido.name, new Uint8Array(await arquivoEscolhido.arrayBuffer()));
   }
 
-  /** Abre bytes já em memória -- do disco ou trazidos do processo. */
+  /** Abre bytes já em memória. */
   async function abrirBytes(nome: string, bytes: Uint8Array) {
     try {
       arquivo = { nome, bytes };
@@ -507,35 +465,12 @@ export function montar(): FerramentaMontada {
     baixarPdf(estado.resultado.bytes, estado.resultado.nome);
   }
 
-  async function enviarAoSei() {
-    if (!estado.resultado) return;
-    enviando = true;
-    sincronizar();
-    try {
-      await enviarAoProcesso({
-        nome: estado.resultado.nome,
-        bytes: estado.resultado.bytes,
-      });
-      mensagemEnvio = "Documento tarjado enviado ao processo.";
-    } catch (e) {
-      // O erro carrega o codigo do que aconteceu, e a mensagem certa vem
-      // dele. A versao anterior descartava o erro e dizia sempre "nao foi
-      // possivel enviar": diante de sessao expirada, o usuario relogava as
-      // cegas -- ou nem isso, porque nao sabia que era esse o problema.
-      mensagemEnvio = mensagemDaPonte(e);
-    } finally {
-      enviando = false;
-      sincronizar();
-    }
-  }
-
   function reiniciar() {
     cancelado = true;
     desmontarPaginas();
     void fonte?.destruir?.();
     fonte = null;
     arquivo = null;
-    mensagemEnvio = null;
     realce = null;
     relatorio.hidden = true;
     estado = { ...ESTADO_INICIAL };
@@ -550,7 +485,6 @@ export function montar(): FerramentaMontada {
 
     zona.sincronizar({
       desabilitado: ocupado,
-      podeTrazerDoSei: ponte().disponivel(),
       recolhida: temDoc,
     });
     areaTrabalho.hidden = !temDoc;
@@ -581,9 +515,6 @@ export function montar(): FerramentaMontada {
         ? [{ nome: estado.resultado.nome, bytes: estado.resultado.bytes }]
         : null,
       bytes: estado.resultado?.bytesFinais ?? 0,
-      podeEnviarAoSei: ponte().disponivel(),
-      enviando,
-      mensagemEnvio,
     });
 
     anuncio.anunciar(estado.anuncio);
@@ -791,14 +722,12 @@ export function montar(): FerramentaMontada {
 
     repor(
       painel,
-      el("h3", {}, `${estado.marcacoes.length} ocorrencia(s)`),
+      el("h3", {}, `${estado.marcacoes.length} ocorrência(s)`),
       tipos,
       avisoSemTexto,
       ocorrencias,
     );
   }
-
-  const cancelarPonte = ponte().aoMudar(() => sincronizar());
 
   // Redimensionar a janela muda a largura útil: enquanto o ajuste automático
   // estiver ligado, a página acompanha.
@@ -822,7 +751,6 @@ export function montar(): FerramentaMontada {
       cancelado = true;
       window.removeEventListener("resize", aoRedimensionar);
       if (esperaRedimensionar !== null) clearTimeout(esperaRedimensionar);
-      cancelarPonte();
       desmontarPaginas();
       progresso.destruir();
       desinstalarMedidorDeTexto();

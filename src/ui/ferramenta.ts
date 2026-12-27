@@ -131,33 +131,6 @@ export function criarFerramenta() {
       notificar();
     },
 
-    /** Acrescenta bytes que ja estao em memoria (vindos do SEI, por exemplo). */
-    async adicionarBytes(entradas: { nome: string; bytes: Uint8Array }[]) {
-      limparResultado();
-      const { analisarPdf } = await import("@/lib/ferramentas/analisarPdf");
-      const { ErroFerramenta } = await import("@/lib/ferramentas/erros");
-
-      for (const entrada of entradas) {
-        const base: ArquivoEntrada = {
-          id: novoId(),
-          nome: entrada.nome,
-          tamanho: entrada.bytes.byteLength,
-          bytes: entrada.bytes,
-        };
-        try {
-          const { diagnostico } = await analisarPdf(entrada.bytes, { nome: entrada.nome });
-          estado.itens = [...estado.itens, { ...base, diagnostico }];
-        } catch (e) {
-          const codigo = (
-            e instanceof ErroFerramenta ? e.codigo : "FALHA_INESPERADA"
-          ) as CodigoErroFerramenta;
-          estado.itens = [...estado.itens, { ...base, erro: codigo }];
-        }
-      }
-      anunciar(`${entradas.length} documento(s) trazidos do processo.`);
-      notificar();
-    },
-
     async tentarSenha(id: string, senha: string) {
       if (!senha) return;
       const { analisarPdf } = await import("@/lib/ferramentas/analisarPdf");

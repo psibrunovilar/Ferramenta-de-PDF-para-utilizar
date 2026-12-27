@@ -36,7 +36,7 @@ import { fileURLToPath } from "node:url";
 // `new URL(...).pathname` nao serve: o caminho deste projeto tem espaco
 // ("SEI Pro") e voltaria com %20, fazendo todo existsSync dar falso.
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DIST = resolve(RAIZ, "..", "dist");
+const DIST = resolve(RAIZ, "dist");
 
 let ok = 0;
 const falhas: string[] = [];
@@ -53,6 +53,8 @@ function checar(o_que: string, condicao: boolean, detalhe = ""): void {
 // Escrita em pedacos para que o proprio arquivo de teste nao case com a busca
 // e vire o unico "achado" do varredor.
 const MARCA = new RegExp("eutr" + "[oó]" + "pio", "i");
+// A marca SEI Pro só pode aparecer no crédito do rodapé, nunca dentro de um PDF.
+const MARCA_EM_PDF = /set(?:Creator|Producer)\([^)]*SEI/;
 
 function arquivos(dir: string, aceita: (n: string) => boolean): string[] {
   if (!existsSync(dir)) return [];
@@ -68,9 +70,8 @@ function arquivos(dir: string, aceita: (n: string) => boolean): string[] {
 
 const paraMarca = [
   ...arquivos(join(RAIZ, "src"), (n) => n.endsWith(".ts")),
-  ...arquivos(join(DIST, "js", "ferramentas-pdf"), (n) => n.endsWith(".js")),
-  ...arquivos(join(DIST, "html"), (n) => n === "ferramentas-pdf.html"),
-  ...arquivos(join(DIST, "css"), (n) => n === "ferramentas-pdf.css"),
+  ...arquivos(join(DIST, "js"), (n) => n.endsWith(".js")),
+  ...arquivos(join(RAIZ, "publico"), (n) => n.endsWith(".html") || n.endsWith(".css")),
 ];
 
 checar("ha arquivos para varrer atras da marca de origem", paraMarca.length > 10, `${paraMarca.length}`);
@@ -81,7 +82,7 @@ for (const cam of paraMarca) {
   const escapado = txt.includes("Eutr\\xF3pio") || txt.includes("Eutr\\u00f3pio");
   checar(
     `sem a marca do projeto de origem: ${relative(RAIZ, cam)}`,
-    !MARCA.test(txt) && !escapado,
+    !MARCA.test(txt) && !escapado && !MARCA_EM_PDF.test(txt),
   );
 }
 

@@ -1,26 +1,19 @@
 /**
  * Ponto único de configuração do pdf.js.
  *
- * Todos os caminhos de asset são ABSOLUTOS e apontam para dentro do pacote da
- * extensão, resolvidos por `runtime.getURL`. Duas razões:
- *
- * 1. O pdf.js resolve `cMapUrl` e companhia relativos à URL do documento atual.
- *    Caminho relativo aqui apontaria para dentro de `html/`, e o arquivo não
- *    existiria.
- * 2. Numa extensão os assets PRECISAM vir do pacote. Buscar de CDN seria uma
- *    requisição a terceiro numa ferramenta cujo argumento inteiro é que o
- *    documento não sai da máquina — e, com a política de segurança de MV3,
- *    seria bloqueado.
+ * Todos os assets vêm do próprio site, nunca de CDN: seria uma requisição a
+ * terceiro numa ferramenta cujo argumento inteiro é que o documento não sai da
+ * máquina, e a política de segurança do `index.html` a bloquearia.
  *
  * A VERSÃO É COPIADA PELO BUILD, não à mão: `build.mjs` lê os assets de
- * `node_modules/pdfjs-dist` e os grava em `dist/vendor/ferramentas-pdf/pdfjs/`.
- * Por isso o caminho não carrega número de versão: não existe a possibilidade
- * de a constante daqui e os arquivos copiados divergirem.
+ * `node_modules/pdfjs-dist` e os grava em `dist/vendor/pdfjs/`. Por isso o
+ * caminho não carrega número de versão: a constante daqui e os arquivos
+ * copiados não têm como divergir.
  */
 
-import { recursoDaExtensao } from "@/plataforma/recursos";
+import { recursoDoSite } from "@/plataforma/recursos";
 
-const BASE = "vendor/ferramentas-pdf/pdfjs";
+const BASE = "vendor/pdfjs";
 
 /**
  * Os cmaps (1,6 MB) NÃO são empacotados: servem a PDFs com fonte CJK codificada
@@ -33,10 +26,10 @@ const BASE = "vendor/ferramentas-pdf/pdfjs";
 const CMAPS_EMBUTIDOS = false;
 
 export const CAMINHOS_PDFJS = {
-  worker: recursoDaExtensao(`${BASE}/pdf.worker.min.mjs`),
-  standardFontDataUrl: recursoDaExtensao(`${BASE}/standard_fonts/`),
-  iccUrl: recursoDaExtensao(`${BASE}/iccs/`),
-  wasmUrl: recursoDaExtensao(`${BASE}/wasm/`),
+  worker: recursoDoSite(`${BASE}/pdf.worker.min.mjs`),
+  standardFontDataUrl: recursoDoSite(`${BASE}/standard_fonts/`),
+  iccUrl: recursoDoSite(`${BASE}/iccs/`),
+  wasmUrl: recursoDoSite(`${BASE}/wasm/`),
 } as const;
 
 type PdfJs = typeof import("pdfjs-dist");
@@ -58,13 +51,13 @@ export function opcoesDocumento(dados: Uint8Array, senha?: string) {
     data: dados,
     password: senha,
     ...(CMAPS_EMBUTIDOS
-      ? { cMapUrl: recursoDaExtensao(`${BASE}/cmaps/`), cMapPacked: true }
+      ? { cMapUrl: recursoDoSite(`${BASE}/cmaps/`), cMapPacked: true }
       : {}),
     standardFontDataUrl: CAMINHOS_PDFJS.standardFontDataUrl,
     iccUrl: CAMINHOS_PDFJS.iccUrl,
     wasmUrl: CAMINHOS_PDFJS.wasmUrl,
     // Desativa o download de recursos por fetch dentro do worker do pdf.js: os
-    // assets já estão no pacote e são servidos como recurso da extensão.
+    // assets são lidos pela página e entregues a ele.
     useWorkerFetch: false,
     // As DUAS travas abaixo desligam execução de código vindo do documento.
     // Não são redundantes entre si e nenhuma é opcional aqui:

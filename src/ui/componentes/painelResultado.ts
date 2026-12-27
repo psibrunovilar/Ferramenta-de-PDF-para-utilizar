@@ -1,21 +1,11 @@
-/**
- * Painel do resultado: baixar, e -- quando ha SEI do outro lado -- devolver o
- * arquivo ao processo.
- *
- * O botao de devolver so aparece com a ponte ativa. Saida multipla envia N
- * documentos, um a um, NUNCA um ZIP: zip como documento de processo e ma
- * pratica, e quem receber nao consegue ler sem baixar e extrair.
- */
+/** Painel do resultado: baixar os arquivos gerados ou começar de novo. */
 
 import { formatarBytes } from "@/lib/ferramentas/formatarBytes";
 import { el, icone, repor } from "@/ui/dom";
-import { CLASSE_GIRANDO, comCarregamento } from "@/ui/carregando";
 import type { SaidaWorker } from "@/lib/ferramentas/protocoloWorker";
 
 export interface AcoesResultado {
   aoBaixar(): void;
-  /** Devolve promessa: o envio fala com o SEI e o botão indica o progresso. */
-  aoEnviarAoSei?(): void | Promise<void>;
   aoRecomecar(): void;
 }
 
@@ -24,9 +14,6 @@ export interface PainelResultado {
   sincronizar(props: {
     saidas: SaidaWorker[] | null;
     bytes: number;
-    podeEnviarAoSei: boolean;
-    enviando?: boolean;
-    mensagemEnvio?: string | null;
   }): void;
 }
 
@@ -42,28 +29,6 @@ export function criarPainelResultado(acoes: AcoesResultado): PainelResultado {
     " Baixar",
   );
 
-  const enviar = acoes.aoEnviarAoSei
-    ? el(
-        "button",
-        {
-          type: "button",
-          class: "fpdf-botao fpdf-botao--secundario",
-          hidden: true,
-          onclick: () => {
-            // Enviar documento ao processo passa por várias etapas no SEI e
-            // pode demorar bastante em rede de órgão.
-            void comCarregamento(enviar, async () => {
-              await acoes.aoEnviarAoSei?.();
-            });
-          },
-        },
-        icone("fas fa-sitemap"),
-        " Enviar ao processo",
-      )
-    : null;
-
-  const aviso = el("p", { class: "fpdf-resultado__aviso", hidden: true });
-
   const raiz = el(
     "div",
     { class: "fpdf-resultado", hidden: true },
@@ -71,12 +36,10 @@ export function criarPainelResultado(acoes: AcoesResultado): PainelResultado {
     titulo,
     detalhe,
     listaSaidas,
-    aviso,
     el(
       "div",
       { class: "fpdf-resultado__acoes" },
       baixar,
-      enviar,
       el(
         "button",
         { type: "button", class: "fpdf-botao fpdf-botao--texto", onclick: acoes.aoRecomecar },
@@ -87,7 +50,7 @@ export function criarPainelResultado(acoes: AcoesResultado): PainelResultado {
 
   return {
     raiz,
-    sincronizar({ saidas, bytes, podeEnviarAoSei, enviando = false, mensagemEnvio = null }) {
+    sincronizar({ saidas, bytes }) {
       if (!saidas || saidas.length === 0) {
         raiz.hidden = true;
         return;
@@ -118,37 +81,6 @@ export function criarPainelResultado(acoes: AcoesResultado): PainelResultado {
           ),
         );
       }
-
-      if (enviar) {
-        enviar.hidden = !podeEnviarAoSei;
-        // O ESTADO OCUPADO É REAFIRMADO AQUI, e não apenas preservado.
-        //
-        // `comCarregamento` põe o indicador no clique, o que basta enquanto
-        // nada mais mexe no botão. Só que o envio dura vários segundos e
-        // atravessa várias sincronizações -- progresso, mudança da ponte,
-        // chegada do resultado. Bastava UMA delas reconstruir o conteúdo para
-        // o botão voltar a parecer parado no meio da operação, e o usuário
-        // clicar de novo. Declarar o estado a cada sincronização remove a
-        // corrida inteira: enquanto `enviando`, o botão está girando, tenha
-        // quem tiver desenhado por último.
-        if (enviando) {
-          const indicador = enviar.querySelector("i");
-          if (indicador) indicador.className = CLASSE_GIRANDO;
-          else enviar.prepend(icone(CLASSE_GIRANDO));
-          enviar.disabled = true;
-          enviar.setAttribute("aria-busy", "true");
-        } else {
-          repor(enviar, icone("fas fa-sitemap"), " Enviar ao processo");
-          enviar.disabled = false;
-          enviar.removeAttribute("aria-busy");
-        }
-      }
-      // Baixar fica fora do ar durante o envio: são os mesmos bytes, e deixar
-      // os dois caminhos abertos ao mesmo tempo só gera confusão.
-      baixar.disabled = enviando;
-
-      aviso.hidden = !mensagemEnvio;
-      if (mensagemEnvio) repor(aviso, mensagemEnvio);
     },
   };
 }

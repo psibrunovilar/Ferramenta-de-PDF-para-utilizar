@@ -2,21 +2,15 @@
  * Dividir PDF: por intervalos, por numero de paginas ou por tamanho.
  *
  * O corte por TAMANHO e o que resolve o problema real de quem protocola: o
- * arquivo nao cabe no limite do orgao. Quando ha ponte com o SEI, o limite vem
- * lido da instalacao, com a margem de seguranca ja aplicada.
+ * arquivo nao cabe no limite do orgao.
  */
 
-import { formatarBytes } from "@/lib/ferramentas/formatarBytes";
-import { limiteComMargem } from "@/lib/ferramentas/protocolo/tipos";
-import { el, repor } from "@/ui/dom";
+import { el } from "@/ui/dom";
 import { montarMoldura, type FerramentaMontada } from "@/ui/moldura";
-import { aoMudarPerfil } from "@/ui/contexto";
 import { MODOS_DIVISAO, opcoesDaDivisao, type ModoDaTela } from "@/ui/apps/dividirOpcoes";
 
 export function montar(): FerramentaMontada {
-  let cancelarPerfil: (() => void) | null = null;
-
-  const montada = montarMoldura({
+  return montarMoldura({
     operacao: "dividir",
     titulo: "Dividir PDF",
     descricao:
@@ -62,7 +56,11 @@ export function montar(): FerramentaMontada {
       const linhaIntervalos = linha("dividir-intervalos", "Intervalos", intervalos,
         "Separe por vírgula. Exemplo: 1-3, 5, 8-10.");
       const linhaPaginas = linha("dividir-paginas", "Páginas por parte", porPaginas);
-      const procedencia = el("p", { class: "fpdf-opcoes__ajuda" });
+      const procedencia = el(
+        "p",
+        { class: "fpdf-opcoes__ajuda" },
+        "Confira o limite no lugar para onde vai enviar o arquivo (e-mail, portal, sistema) e deixe uma folga: uma assinatura digital feita depois aumenta o tamanho.",
+      );
       const linhaTamanho = linha("dividir-tamanho", "Tamanho máximo por parte (MB)", porTamanho);
       linhaTamanho.append(procedencia);
 
@@ -83,25 +81,6 @@ export function montar(): FerramentaMontada {
         sincronizar();
       }
 
-      // O limite do orgao, quando conhecido, entra como sugestao -- com a
-      // procedencia na tela. Nunca afirmamos um limite sem dizer de onde veio.
-      cancelarPerfil = aoMudarPerfil((perfil) => {
-        const teto = perfil.limites.bytesPorArquivo;
-        if (teto) {
-          const comMargem = limiteComMargem(teto);
-          porTamanho.value = String(Math.max(1, Math.floor(comMargem / (1024 * 1024))));
-          repor(
-            procedencia,
-            `Sugerido a partir do limite desta instalação do SEI (${formatarBytes(teto)}), com margem de segurança: ${formatarBytes(comMargem)}. A assinatura digital acrescenta bytes depois desta etapa.`,
-          );
-        } else {
-          repor(
-            procedencia,
-            "O limite por arquivo é configurado por cada instalação do SEI. Abra as Ferramentas de PDF a partir do SEI para ler o valor do seu órgão, ou confira na própria tela de envio.",
-          );
-        }
-      });
-
       trocarModo();
 
       return {
@@ -120,14 +99,6 @@ export function montar(): FerramentaMontada {
       };
     },
   });
-
-  return {
-    raiz: montada.raiz,
-    destruir() {
-      cancelarPerfil?.();
-      montada.destruir();
-    },
-  };
 }
 
 function linha(idCampo: string, rotulo: string, campo: HTMLElement, ajuda?: string) {

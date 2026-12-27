@@ -19,9 +19,6 @@ import { criarListaArquivos } from "@/ui/componentes/listaArquivos";
 import { criarPainelResultado } from "@/ui/componentes/painelResultado";
 import { criarProgresso } from "@/ui/componentes/progresso";
 import { criarRegiaoAnuncio, criarZonaDeArquivos } from "@/ui/componentes/zonaDeArquivos";
-import { ponte } from "@/ui/contexto";
-import { enviarAoProcesso } from "@/ui/enviarAoProcesso";
-import { mensagemDaPonte } from "@/ui/mensagens";
 
 export interface OpcoesMoldura {
   operacao: OperacaoPdf;
@@ -81,7 +78,6 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
     aceita,
     multiplo,
     aoEscolher: (arquivos) => void f.adicionar(arquivos, { diagnosticar: diagnosticarComoPdf }),
-    aoTrazerDoSei: () => trazerDoSei(),
   });
 
   const lista = criarListaArquivos({
@@ -92,12 +88,8 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
 
   const progresso = criarProgresso(() => f.cancelar());
 
-  let enviando = false;
-  let mensagemEnvio: string | null = null;
-
   const resultado = criarPainelResultado({
     aoBaixar: () => void f.baixar(nomeZip),
-    aoEnviarAoSei: () => void enviarAoSei(),
     aoRecomecar: () => f.limparTudo(),
   });
 
@@ -169,65 +161,10 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
       erro.hidden = false;
       return;
     }
-    mensagemEnvio = null;
     const saidas = await f.processar(operacao, opcoesPainel?.valores() ?? {});
     const conteudo = saidas && aoConcluir ? aoConcluir(saidas) : null;
     areaRelatorio.hidden = !conteudo;
     if (conteudo) repor(areaRelatorio, conteudo);
-  }
-
-  async function trazerDoSei() {
-    try {
-      const docs = await ponte().listarDocumentos();
-      const baixaveis = docs.filter((d) => d.baixavel);
-      if (baixaveis.length === 0) {
-        repor(erro, "Nenhum documento externo em PDF foi encontrado neste processo.");
-        erro.hidden = false;
-        return;
-      }
-      const escolhidos = await escolherDocumentos(baixaveis);
-      if (!escolhidos.length) return;
-      const trazidos = [];
-      for (const doc of escolhidos) {
-        trazidos.push(await ponte().obterPdf(doc.id));
-      }
-      await f.adicionarBytes(trazidos);
-    } catch (e) {
-      repor(erro, mensagemDaPonte(e));
-      erro.hidden = false;
-    }
-  }
-
-  async function enviarAoSei() {
-    const saidas = f.estado.resultado?.saidas;
-    if (!saidas?.length) return;
-    enviando = true;
-    mensagemEnvio = null;
-    sincronizar();
-    let enviados = 0;
-    try {
-      for (const saida of saidas) {
-        await enviarAoProcesso({ nome: saida.nome, bytes: saida.bytes });
-        enviados += 1;
-      }
-      mensagemEnvio =
-        saidas.length === 1
-          ? "Documento enviado ao processo."
-          : `${saidas.length} documentos enviados ao processo.`;
-      anuncio.anunciar(mensagemEnvio);
-    } catch (e) {
-      // Com saída múltipla, a interrupção no meio -- inclusive o usuário
-      // cancelando a escolha do tipo -- deixa parte dos arquivos já no
-      // processo. Sem dizer quantos, ele não tem como saber, e reenviar manda
-      // todas as partes de novo, duplicando as que já tinham entrado.
-      mensagemEnvio =
-        enviados > 0
-          ? `Só ${enviados} de ${saidas.length} documentos foram enviados ao processo. ${mensagemDaPonte(e)}`
-          : mensagemDaPonte(e);
-    } finally {
-      enviando = false;
-      sincronizar();
-    }
   }
 
   function sincronizar() {
@@ -238,10 +175,7 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
     const impedimento = validar?.(f) ?? null;
 
     lista.sincronizar(e.itens, e.processando);
-    zona.sincronizar({
-      desabilitado: e.processando,
-      podeTrazerDoSei: ponte().disponivel(),
-    });
+    zona.sincronizar({ desabilitado: e.processando });
     progresso.sincronizar({ processando: e.processando, ...e.progresso });
 
     resumo.hidden = e.itens.length === 0;
@@ -270,9 +204,6 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
     resultado.sincronizar({
       saidas: e.resultado?.saidas ?? null,
       bytes: e.resultado?.bytes ?? 0,
-      podeEnviarAoSei: ponte().disponivel(),
-      enviando,
-      mensagemEnvio,
     });
 
     anuncio.anunciar(e.anuncio);
@@ -281,7 +212,6 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
   montado = true;
 
   const cancelarAssinatura = f.assinar(sincronizar);
-  const cancelarPonte = ponte().aoMudar(() => sincronizar());
   // Aplica de uma vez o que o painel de opções pediu enquanto era construído.
   sincronizar();
 
@@ -289,17 +219,8 @@ export function montarMoldura(opcoes: OpcoesMoldura): FerramentaMontada {
     raiz,
     destruir() {
       cancelarAssinatura();
-      cancelarPonte();
       progresso.destruir();
       void f.destruir();
     },
   };
-}
-
-/** Dialogo de escolha de documentos do processo. */
-async function escolherDocumentos(
-  docs: { id: string; nome: string; numero?: string }[],
-): Promise<{ id: string; nome: string }[]> {
-  const { escolherDocumentosDoProcesso } = await import("@/ui/componentes/escolherDocumentos");
-  return escolherDocumentosDoProcesso(docs);
 }

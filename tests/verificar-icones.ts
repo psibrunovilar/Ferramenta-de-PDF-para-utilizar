@@ -1,15 +1,15 @@
 /**
  * Verificacao dos icones.
  *
- * POR QUE ISTO EXISTE: a extensao embarca o Font Awesome 5, e os nomes de
+ * POR QUE ISTO EXISTE: o site usa o Font Awesome Free 5, e os nomes de
  * classe mudaram no 6 (`fa-scissors`, `fa-magnifying-glass`,
  * `fa-triangle-exclamation`...). Usar um nome do 6 NAO da erro: a folha de
  * estilo ate tem a regra, mas sem glifo, e o icone simplesmente nao aparece.
  * Foi o que aconteceu com treze classes de uma vez, e so tres estavam em lugar
  * visivel o bastante para alguem reparar.
  *
- * A conferencia le as classes direto do codigo-fonte e as procura no CSS que a
- * extensao carrega, entao acompanha o codigo sem ninguem precisar manter lista.
+ * A conferencia le as classes direto do codigo-fonte e as procura no CSS que o
+ * site carrega, entao acompanha o codigo sem ninguem precisar manter lista.
  */
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(AQUI, "..", "src");
-const CSS = resolve(AQUI, "..", "..", "dist", "css", "fontawesome.pro.min.css");
+const CSS = resolve(AQUI, "..", "node_modules", "@fortawesome", "fontawesome-free", "css", "fontawesome.min.css");
 
 let passou = 0;
 let falhou = 0;

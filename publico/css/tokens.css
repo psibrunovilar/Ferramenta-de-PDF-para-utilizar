@@ -1,24 +1,23 @@
 /*
- * Tokens de design do SEI Pro para as paginas internas da extensao (opcoes e
- * Ferramentas de PDF). Mesma paleta do site seipro.app (assets/css/seipro.css),
- * com tema escuro por prefers-color-scheme. Fontes do sistema: nada de recurso
- * externo.
+ * Tokens de design do site, com tema escuro por prefers-color-scheme. Fontes do
+ * sistema: nada de recurso externo.
  *
  * REGRA: toda cor da interface vem destas variaveis. Um #hex solto numa regra
- * fica claro no tema escuro (caixa branca em fundo escuro) -- o teste
- * ferramentas-pdf/tests/verificar-tokens.ts barra isso. Excecao deliberada: a
- * pagina do PDF (papel, #fff) e a tarja (#000) nao mudam de tema.
+ * fica claro no tema escuro -- o teste tests/verificar-tokens.ts barra isso.
+ * Excecao deliberada: a pagina do PDF (papel, #fff) e a tarja (#000).
  *
  * Todo token de cor definido em :root TEM de ter par no bloco escuro.
+ *
+ * Estrutura derivada do SEI Pro (AGPL-3.0); paleta propria deste site.
  */
 
 :root {
   /* superficies */
-  --papel: #F5F3EE;
-  --papel-2: #ECE8DF;
+  --papel: #F3F5F6;
+  --papel-2: #E6EAEC;
   --superficie: #FFFFFF;
-  --superficie-2: #FAF8F4;
-  --realce: #EEEAE1;
+  --superficie-2: #F7F9FA;
+  --realce: #E9EDEF;
 
   /* texto: --tinta-3 (apoio) tem 5,3:1 sobre o papel; nao clarear, reprova no AA */
   --tinta: #0F1E33;
@@ -26,14 +25,14 @@
   --tinta-3: #5A6678;
 
   /* linhas */
-  --linha: #DDD7CB;
-  --linha-forte: #CFC8BA;
+  --linha: #D5DCDF;
+  --linha-forte: #BCC6CB;
 
   /* marca */
-  --azul: #0B5F91;
-  --azul-escuro: #073F61;
-  --azul-claro: #E6EEF3;
-  --sobre-azul: #FFFFFF;
+  --marca: #1D5E57;
+  --marca-escuro: #123F3A;
+  --marca-claro: #E1EFEC;
+  --sobre-marca: #FFFFFF;
 
   /* estados */
   --verde-claro: #E3F1DA;
@@ -46,8 +45,8 @@
   --atencao-fundo: #F6EBD5;
 
   /* controles */
-  --cinza-icone: #A29D91;
-  --cinza-trilho: #C9C3B6;
+  --cinza-icone: #8D979D;
+  --cinza-trilho: #BEC7CB;
 
   /* fixos nos dois temas */
   --verde: #7FB539;
@@ -75,10 +74,10 @@
     --linha: #2B3947;
     --linha-forte: #3B4C5E;
 
-    --azul: #6BB4E6;
-    --azul-escuro: #9ACDF0;
-    --azul-claro: #1B2B3A;
-    --sobre-azul: #07202F;
+    --marca: #7CCBC1;
+    --marca-escuro: #A6DED6;
+    --marca-claro: #17312F;
+    --sobre-marca: #06231F;
 
     --verde-claro: #1E2F1D;
     --verde-borda: #34502F;

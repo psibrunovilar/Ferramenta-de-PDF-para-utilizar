@@ -208,7 +208,7 @@ export async function diagnosticarPdfA(arquivo: ArquivoEntrada): Promise<Diagnos
           ? "O documento tem arquivos anexados. PDF/A-1 e PDF/A-2 não admitem; PDF/A-3 admite."
           : "Nenhum arquivo anexado.",
         comoResolver: temAnexos
-          ? "Se o órgão exigir PDF/A-1 ou PDF/A-2, remova os anexos e envie-os como peças próprias."
+          ? "Se o destino exigir PDF/A-1 ou PDF/A-2, remova os anexos e envie-os como arquivos separados."
           : undefined,
       },
     ];

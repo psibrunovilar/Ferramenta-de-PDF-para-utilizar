@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(AQUI, "..", "src");
-const CSS_PAGINA = resolve(AQUI, "..", "..", "dist", "css", "ferramentas-pdf.css");
+const CSS_PAGINA = resolve(AQUI, "..", "publico", "css", "ferramentas-pdf.css");
 
 let passou = 0;
 let falhou = 0;
@@ -89,8 +89,7 @@ const usadas = classesUsadas();
 const definidas = classesDefinidas();
 
 /**
- * Classes que vêm de fora desta folha: Font Awesome, camada de texto do pdf.js
- * e utilitárias do próprio SEI Pro.
+ * Classes que vêm de fora desta folha: Font Awesome e camada de texto do pdf.js.
  */
 const DE_FORA = new Set([
   "fas", "far", "fad", "fab", "fal", "fa-spin", "fa-fw",

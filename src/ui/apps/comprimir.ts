@@ -9,19 +9,15 @@
 
 import { formatarBytes } from "@/lib/ferramentas/formatarBytes";
 import type { SaidaWorker } from "@/lib/ferramentas/protocoloWorker";
-import { limiteComMargem } from "@/lib/ferramentas/protocolo/tipos";
-import { el, repor } from "@/ui/dom";
+import { el } from "@/ui/dom";
 import { montarMoldura, type FerramentaMontada } from "@/ui/moldura";
-import { aoMudarPerfil } from "@/ui/contexto";
 
 export function montar(): FerramentaMontada {
-  let cancelarPerfil: (() => void) | null = null;
-
-  const montada = montarMoldura({
+  return montarMoldura({
     operacao: "comprimir",
     titulo: "Comprimir PDF",
     descricao:
-      "Reduza o tamanho do arquivo para caber no limite exigido pelo órgão, sem enviar nada para fora.",
+      "Reduza o tamanho do arquivo para caber num limite de envio, sem enviar nada para fora.",
     rotuloAcao: "Comprimir documento",
     multiplo: false,
     zona: {
@@ -58,24 +54,11 @@ export function montar(): FerramentaMontada {
         value: "10",
         disabled: true,
       });
-      const procedencia = el("p", { class: "fpdf-opcoes__ajuda" });
-
-      cancelarPerfil = aoMudarPerfil((perfil) => {
-        const teto = perfil.limites.bytesPorArquivo;
-        if (teto) {
-          const comMargem = limiteComMargem(teto);
-          alvo.value = String(Math.max(1, Math.floor(comMargem / (1024 * 1024))));
-          repor(
-            procedencia,
-            `Limite desta instalação do SEI: ${formatarBytes(teto)}. Sugerimos ${formatarBytes(comMargem)}, com margem de segurança.`,
-          );
-        } else {
-          repor(
-            procedencia,
-            "Não há um limite padrão do SEI: cada instalação configura o seu. Confira o valor na tela de envio do seu órgão.",
-          );
-        }
-      });
+      const procedencia = el(
+        "p",
+        { class: "fpdf-opcoes__ajuda" },
+        "Confira o limite no lugar para onde vai enviar o arquivo (e-mail, portal, sistema) e deixe uma folga: uma assinatura digital feita depois aumenta o tamanho.",
+      );
 
       const raiz = el(
         "div",
@@ -83,7 +66,7 @@ export function montar(): FerramentaMontada {
         el(
           "div",
           { class: "fpdf-opcoes__linha" },
-          el("label", { for: "comprimir-nivel" }, "Nivel"),
+          el("label", { for: "comprimir-nivel" }, "Nível"),
           nivel,
         ),
         el(
@@ -114,14 +97,6 @@ export function montar(): FerramentaMontada {
       };
     },
   });
-
-  return {
-    raiz: montada.raiz,
-    destruir() {
-      cancelarPerfil?.();
-      montada.destruir();
-    },
-  };
 }
 
 /**
@@ -144,7 +119,7 @@ function relatorioDaCompressao(saidas: SaidaWorker[]): Node | null {
     const de = Number(meta.bytesOriginais);
     const para = Number(meta.bytesFinais);
     const pct = de > 0 ? Math.round((1 - para / de) * 100) : 0;
-    linhas.push(`De ${formatarBytes(de)} para ${formatarBytes(para)} -- ${pct}% menor.`);
+    linhas.push(`De ${formatarBytes(de)} para ${formatarBytes(para)}, ${pct}% menor.`);
   }
 
   if (Number(meta.imagensReamostradas) > 0) {

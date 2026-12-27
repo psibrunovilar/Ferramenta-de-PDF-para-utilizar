@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <!--
+      Política de segurança: a página só conversa com o próprio site. É o que
+      sustenta a promessa de que nenhum documento é enviado a terceiros, então
+      não afrouxe `connect-src` nem `form-action` sem rever essa promessa.
+      'wasm-unsafe-eval' é exigido pelo OCR e pela leitura de digitalizações.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="description" content="Tarjar, juntar, comprimir, dividir, organizar e numerar PDF, com OCR, sem enviar o arquivo a servidor nenhum.">
+    <title>Ferramentas de PDF</title>
+    <link rel="icon" type="image/svg+xml" href="icone.svg">
+    <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
+    <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
+    <link rel="stylesheet" href="css/tokens.css">
+    <link rel="stylesheet" href="css/ferramentas-pdf.css">
+</head>
+<body>
+    <noscript>
+        As Ferramentas de PDF precisam de JavaScript para funcionar. Todo o
+        processamento acontece no seu computador.
+    </noscript>
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

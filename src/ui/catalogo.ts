@@ -19,8 +19,8 @@ export interface ItemCatalogo {
   /**
    * A ferramenta trabalha sobre a página do documento e precisa de largura.
    *
-   * O padrão é a largura de leitura -- boa para formulário e lista, e a mesma
-   * das opções da extensão. Mas tarjar exige arrastar um retângulo sobre uma
+   * O padrão é a largura de leitura -- boa para formulário e lista, e a largura de sempre.
+   * Mas tarjar exige arrastar um retângulo sobre uma
    * linha de texto, e organizar exige reconhecer as páginas pela miniatura: com
    * a coluna estreita, o documento fica pequeno demais para as duas coisas.
    */
@@ -48,7 +48,7 @@ export const CATALOGO: ItemCatalogo[] = [
   {
     slug: "comprimir",
     nome: "Comprimir PDF",
-    resumo: "Reduza o tamanho do arquivo para caber no limite exigido pelo órgão.",
+    resumo: "Reduza o tamanho do arquivo para enviar por e-mail ou caber num limite.",
     icone: "fas fa-compress",
     carregar: () => import("@/ui/apps/comprimir"),
   },
@@ -62,7 +62,7 @@ export const CATALOGO: ItemCatalogo[] = [
   {
     slug: "organizar",
     nome: "Organizar PDF",
-    resumo: "Reordene, gire e remova páginas antes de protocolar.",
+    resumo: "Reordene, gire e remova páginas do documento.",
     icone: "fas fa-arrows-alt",
     amplo: true,
     carregar: () => import("@/ui/apps/organizar"),

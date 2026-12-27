@@ -25,10 +25,7 @@ import { ErroFerramenta } from "@/lib/ferramentas/erros";
 import { imagensParaPdf } from "@/lib/ferramentas/imagemParaPdf";
 import { numerarPaginas } from "@/lib/ferramentas/numerarPaginas";
 import { organizarPdf } from "@/lib/ferramentas/organizar";
-import { diagnosticar } from "@/lib/ferramentas/protocolo/diagnostico";
-import { PERFIS, perfilPorId, perfilDoSei } from "@/lib/ferramentas/protocolo/perfilDestino";
-import type { PresetProtocolo } from "@/lib/ferramentas/protocolo/tipos";
-import { limiteComMargem } from "@/lib/ferramentas/protocolo/tipos";
+import { opcoesDaOrganizacao } from "@/ui/apps/organizarOpcoes";
 import type { ArquivoEntrada } from "@/types/ferramentas";
 
 let passou = 0;
@@ -311,93 +308,27 @@ async function main() {
   const okComum = await comprimirPdf(entrada("comum.pdf", assinado), { nivel: "estrutural" });
   checar("documento comum nao e recusado como assinado", okComum.bytesFinais > 0);
 
-  console.log("\n== perfil do destino ==");
-  const sei = perfilPorId("sei-padrao")!;
-  checar("perfil generico do SEI existe", Boolean(sei));
-  checar(
-    "e NAO fixa um limite de tamanho (nao existe padrao)",
-    sei.limites.bytesPorArquivo === undefined,
-  );
-  checar(
-    "a lista de extensoes NAO inclui docx",
-    !sei.limites.extensoes?.includes("docx"),
-  );
-  checar("mas inclui pdf e odt", Boolean(sei.limites.extensoes?.includes("pdf") && sei.limites.extensoes?.includes("odt")));
-  checar(
-    "todo perfil tem fonte e data",
-    PERFIS.every((p) => p.fonte.titulo && p.fonte.verificadoEm),
-  );
+  console.log("\n== organizar: a tela e o nucleo falam da mesma pagina ==");
+  {
+    const doc = entrada("quatro.pdf", await pdfDeTeste(4));
+    const larguras = async (bytes: Uint8Array) =>
+      (await PDFDocument.load(bytes)).getPages().map((p) => Math.round(p.getWidth()));
+    const originais = await larguras(doc.bytes);
+    const tela = (ajuste: (n: number) => { giro?: number; removida?: boolean }) =>
+      [1, 2, 3, 4].map((original) => ({ original, giro: 0, removida: false, ...ajuste(original) }));
 
-  // A integracao com o SEI e o que transforma um palpite em dado apurado.
-  const apurado = perfilDoSei({ bytesPorArquivo: 10 * 1024 * 1024, extensoes: ["pdf"], host: "sei.exemplo.gov.br" });
-  checar("perfil lido da instalacao e 'apurado'", apurado.confianca === "apurado");
-  checar("e carrega o limite real do orgao", apurado.limites.bytesPorArquivo === 10 * 1024 * 1024);
-  checar(
-    "leitura vazia NAO vira dado apurado (cai no generico)",
-    perfilDoSei({}).confianca === "derivado",
-  );
+    const semUltima = await organizarPdf(doc, opcoesDaOrganizacao(tela((n) => ({ removida: n === 4 }))));
+    checar(
+      "remover a ultima pagina remove a ULTIMA, e nao a primeira",
+      (await larguras(semUltima.bytes)).join() === originais.slice(0, 3).join(),
+    );
 
-  checar(
-    "a margem de 5% reduz o teto",
-    limiteComMargem(100 * 1024 * 1024) < 100 * 1024 * 1024,
-  );
-  checar(
-    "e tem piso de 256 KB para arquivos pequenos",
-    limiteComMargem(1024 * 1024) === 1024 * 1024 - 256 * 1024,
-    String(limiteComMargem(1024 * 1024)),
-  );
-
-  console.log("\n== diagnostico contra o destino ==");
-  const hoje = new Date("2026-09-07T00:00:00Z");
-  const docx = entrada("peticao.docx", new TextEncoder().encode("PK"));
-  const v = diagnosticar([docx], sei, sei.limites, hoje);
-  checar(
-    "acusa extensao nao aceita (.docx no SEI)",
-    v.problemas.some((p) => p.tipo === "extensaoNaoAceita"),
-  );
-  checar(
-    "e explica que nao convertemos Office, por causa do servidor",
-    v.problemas.some((p) => p.detalhe.includes("servidor")),
-  );
-
-  // Um destino restritivo qualquer. O que se testa aqui e o DIAGNOSTICO, nao o
-  // catalogo: instalacoes de SEI com teto baixo e exigencia de OCR existem, e e
-  // exatamente esse o perfil que a ponte devolve quando le a instalacao.
-  const restrito: PresetProtocolo = {
-    id: "sei-restrito",
-    nome: "SEI com teto baixo",
-    familia: "SEI",
-    limites: { bytesPorArquivo: 5 * 1024 * 1024, exigeOcr: true },
-    confianca: "apurado",
-    fonte: {
-      titulo: "Parametros de upload lidos desta instalacao do SEI",
-      url: "",
-      verificadoEm: "2026-09-06",
-    },
-  };
-  const tjsp = restrito;
-  const pesado: ArquivoEntrada = {
-    id: "x",
-    nome: "anexos.pdf",
-    tamanho: 40 * 1024 * 1024,
-    bytes: new Uint8Array(0),
-    diagnostico: { paginas: 10, precisaSenha: false, temXfa: false, temAssinatura: false, temRestricoes: false },
-  };
-  const v2 = diagnosticar([pesado], tjsp, tjsp.limites, hoje);
-  checar(
-    "acusa arquivo acima do limite do orgao",
-    v2.problemas.some((p) => p.tipo === "acimaDoLimitePorArquivo"),
-  );
-  checar(
-    "e avisa da exigencia de texto pesquisavel",
-    v2.problemas.some((p) => p.tipo === "semTextoPesquisavel"),
-  );
-  checar(
-    "marca o perfil como vigente (conferido ha poucos dias)",
-    !v2.presetVencido,
-  );
-  const vencido = diagnosticar([pesado], { ...tjsp, fonte: { ...tjsp.fonte, verificadoEm: "2020-01-01" } }, tjsp.limites, hoje);
-  checar("e como vencido quando passa de 180 dias", vencido.presetVencido);
+    // Pagina 3 trazida para o comeco e girada: o giro acompanha a pagina.
+    const paginas = tela((n) => ({ giro: n === 3 ? 450 : 0 }));
+    const girada = await organizarPdf(doc, opcoesDaOrganizacao([paginas[2], paginas[0], paginas[1], paginas[3]]));
+    const giros = (await PDFDocument.load(girada.bytes)).getPages().map((p) => p.getRotation().angle);
+    checar("o giro acompanha a pagina movida", giros.join() === "90,0,0,0", giros.join());
+  }
 
   console.log(`\n${passou} conferem, ${falhou} falham\n`);
   process.exit(falhou === 0 ? 0 : 1);

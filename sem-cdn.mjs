@@ -1,26 +1,18 @@
 /**
- * Portao "sem codigo hospedado remotamente" (Manifest V3).
+ * Portao "sem codigo de CDN".
  *
- * A Chrome Web Store rejeitou o pacote 3.9 do SEI Pro Lab (ref. "Blue Argon",
- * 18/11/2026) porque o tesseract.js traz, como VALOR PADRAO, URLs do
- * `cdn.jsdelivr.net` para o worker, o core e os idiomas. O SEI Pro nunca usa
- * esses padroes: `ocr.ts` passa `workerPath`, `corePath` e `langPath` apontando
- * para `vendor/ferramentas-pdf/tesseract/` dentro da extensao. Mas a revisao
- * automatica le o texto do pacote, nao o fluxo, e reprova o literal.
- *
- * Por isso, depois de gerar os bundles e copiar o worker, este modulo troca o
- * prefixo do CDN por um caminho LOCAL inexistente. Se algum dia o codigo
+ * O tesseract.js traz, como VALOR PADRAO, URLs do `cdn.jsdelivr.net` para o
+ * worker, o core e os idiomas. O site nunca usa esses padroes: `ocr.ts` passa os
+ * tres caminhos. Ainda assim, depois de gerar os arquivos, este modulo troca o
+ * prefixo do CDN por um caminho LOCAL inexistente: se algum dia o codigo
  * esquecer de passar um caminho, o OCR falha de forma visivel em vez de buscar
  * codigo na rede (falha fechada).
- *
- * Usado por ferramentas-pdf/build.mjs e agente-ia/build.mjs.
  */
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const CDN = "https://cdn.jsdelivr.net/npm/";
-// Relativo, sem esquema: nada que um revisor (ou o navegador) leia como remoto.
-const LOCAL_DESATIVADO = "vendor/ferramentas-pdf/tesseract/_cdn-desativado/";
+const LOCAL_DESATIVADO = "vendor/tesseract/_cdn-desativado/";
 
 /** Troca o prefixo do CDN em um texto. Devolve o texto novo e quantas trocas fez. */
 export function neutralizar(texto) {

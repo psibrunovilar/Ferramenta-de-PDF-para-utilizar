@@ -1,13 +1,11 @@
 /**
  * Ponto único de configuração do Tesseract.
  *
- * TODOS os assets vêm do pacote da extensão, e isso não é preferência de
+ * TODOS os assets vêm do próprio site, e isso não é preferência de
  * estilo. A ferramenta inteira se sustenta na afirmação de que o documento não
  * sai do computador do usuário. Buscar o modelo de reconhecimento numa CDN de
  * terceiro contradiz o discurso: mesmo sem enviar o arquivo, o pedido do modelo
- * conta a um estranho que aquela pessoa está fazendo OCR agora. E, com a
- * política de segurança de MV3, a requisição externa é bloqueada — a ferramenta
- * quebraria só no navegador do usuário, com o empacotamento passando.
+ * conta a um estranho que aquela pessoa está fazendo OCR agora.
  *
  * ARMADILHA DO `corePath`, verificada dentro do `worker.min.js`: se o caminho
  * NÃO terminar em `.js`, o worker o trata como DIRETÓRIO, faz detecção de
@@ -26,18 +24,18 @@
  * - `lang/por.traineddata.gz` — modelo de português do `tessdata_fast`, cerca
  *   de um oitavo do modelo completo e suficiente para texto impresso.
  *
- * Nada disso é baixado: já está no pacote, e o OCR funciona em modo avião.
+ * O modelo e o motor são baixados do próprio site no primeiro uso do OCR.
  */
 
-import { recursoDaExtensao } from "@/plataforma/recursos";
+import { recursoDoSite } from "@/plataforma/recursos";
 
-const BASE = "vendor/ferramentas-pdf/tesseract";
+const BASE = "vendor/tesseract";
 
 export const CAMINHOS_TESSERACT = {
-  worker: recursoDaExtensao(`${BASE}/worker.min.js`),
+  worker: recursoDoSite(`${BASE}/worker.min.js`),
   // ARQUIVO, nunca diretório. Ver a armadilha no topo.
-  core: recursoDaExtensao(`${BASE}/core/tesseract-core-simd-lstm.wasm.js`),
-  lang: recursoDaExtensao(`${BASE}/lang`),
+  core: recursoDoSite(`${BASE}/core/tesseract-core-simd-lstm.wasm.js`),
+  lang: recursoDoSite(`${BASE}/lang`),
 } as const;
 
 /** Idioma do modelo empacotado. Acrescentar outro exige empacotar o `.gz`. */
