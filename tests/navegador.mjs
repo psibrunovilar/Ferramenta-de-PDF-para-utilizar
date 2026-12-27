@@ -24,25 +24,26 @@ const DIST = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 /** Com PASTA_TELAS definida, grava uma imagem de cada ferramenta. */
 const TELAS = process.env.PASTA_TELAS;
 const TIPOS = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript",
+  ".html": "text/html; charset=utf-8", ".webmanifest": "application/manifest+json", ".png": "image/png", ".js": "text/javascript", ".mjs": "text/javascript",
   ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".woff2": "font/woff2",
 };
 const CPF = "529.982.247-25";
 
 const naoEncontrados = [];
-const servidor = createServer(async (req, res) => {
+const atender = (trocas = {}) => async (req, res) => {
   const caminho = new URL(req.url, "http://x").pathname.replace(/^\/pdf\//, "/");
   const arquivo = normalize(join(DIST, caminho === "/" ? "index.html" : caminho));
   try {
     if (!arquivo.startsWith(DIST)) throw new Error("fora do site");
-    const corpo = await readFile(arquivo);
+    const corpo = trocas[caminho] ?? (await readFile(arquivo));
     res.writeHead(200, { "content-type": TIPOS[extname(arquivo)] ?? "application/octet-stream" });
     res.end(corpo);
   } catch {
     naoEncontrados.push(req.url);
     res.writeHead(404).end();
   }
-});
+};
+const servidor = createServer(atender());
 await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
 const SITE = `http://127.0.0.1:${servidor.address().port}/pdf/`;
 
@@ -102,7 +103,7 @@ const pdf = (name, buffer) => ({ name, mimeType: "application/pdf", buffer: Buff
 
 /** Abre a ferramenta numa aba limpa, entrega os arquivos e roda `usar`. */
 async function ferramenta(slug, arquivos, usar) {
-  const contexto = await navegador.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+  const contexto = await navegador.newContext({ acceptDownloads: true, serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
   const aba = await contexto.newPage();
   aba.setDefaultTimeout(40_000);
   const problemas = [];
@@ -261,6 +262,49 @@ await Promise.all([
     checar("conferir PDF/A: explica o que falta", /não se declara PDF\/A/.test(texto), texto.slice(0, 120));
   }),
 ]);
+
+// ---- uso sem internet: o servidor é DESLIGADO de verdade ----
+{
+  const trocas = {};
+  const outro = createServer(atender(trocas));
+  await new Promise((r) => outro.listen(0, "127.0.0.1", r));
+  const porta = outro.address().port;
+  const contexto = await navegador.newContext();
+  const aba = await contexto.newPage();
+  aba.setDefaultTimeout(40_000);
+  const desligar = () => new Promise((r) => { outro.close(r); outro.closeAllConnections(); });
+  try {
+    await aba.goto(`http://127.0.0.1:${porta}/pdf/`);
+    await aba.getByText("Pronto para uso sem internet").waitFor();
+    await desligar();
+    await aba.reload();
+    await aba.goto(`http://127.0.0.1:${porta}/pdf/#/markdown`);
+    await aba.locator("input[type=file]").setInputFiles([pdf("d.pdf", digitalizado)]);
+    await aba.getByRole("button", { name: "Converter para Markdown" }).click();
+    await aba.locator(".fpdf-md:visible").waitFor();
+    const md = await aba.locator(".fpdf-md__texto").inputValue();
+    checar("sem internet: abre e faz até OCR com o servidor desligado", md.includes("informação"), md);
+
+    // Versão nova: um arquivo muda, e com ele o hash na lista.
+    const { createHash } = await import("node:crypto");
+    const h = (b) => createHash("sha256").update(b).digest("hex").slice(0, 16);
+    const velho = await readFile(join(DIST, "index.html"));
+    const novo = Buffer.from(velho.toString().replace("<body>", '<body data-versao="nova">'));
+    trocas["/index.html"] = trocas["/"] = novo;
+    trocas["/sw.js"] = Buffer.from((await readFile(join(DIST, "sw.js"), "utf8")).replace(h(velho), h(novo)));
+    await new Promise((r) => outro.listen(porta, "127.0.0.1", r));
+    await aba.reload();
+    await aba.getByRole("button", { name: "Atualizar" }).waitFor();
+    checar("versão nova: espera a decisão do usuário", (await aba.locator("body[data-versao]").count()) === 0);
+    await aba.getByRole("button", { name: "Atualizar" }).click();
+    await aba.locator("body[data-versao=nova]").waitFor();
+    checar("versão nova: entra ao clicar em Atualizar", true);
+  } catch (e) {
+    checar("sem internet: concluiu", false, e.message.split("\n").slice(0, 3).join(" "));
+  }
+  await contexto.close();
+  await desligar();
+}
 
 checar("nenhum arquivo do site faltou", naoEncontrados.length === 0, [...new Set(naoEncontrados)].join(", "));
 

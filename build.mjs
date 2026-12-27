@@ -5,6 +5,7 @@
  *   dist/index.html, css/, icone.svg   copiados de publico/
  *   dist/js/app.js                     página (ESM, com pedaços sob demanda)
  *   dist/js/pdf.worker.js              worker de PDF (IIFE, clássico)
+ *   dist/sw.js                         uso sem internet, com a lista dos arquivos
  *   dist/vendor/**                     pdf.js, Tesseract e ícones
  *
  * POR QUE A COPIA DOS ASSETS E PASSO DO BUILD, e nao copia manual: e a unica
@@ -17,9 +18,10 @@
 
 import { build } from "esbuild";
 import { blindarPastas } from "./sem-cdn.mjs";
-import { cp, mkdir, rm, stat, readdir } from "node:fs/promises";
+import { cp, mkdir, rm, readFile, stat, readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -146,6 +148,31 @@ async function empacotar() {
 
 }
 
+/**
+ * Service worker, com a lista de TODOS os arquivos do site e o hash de cada um.
+ * Tem de ser o último passo: qualquer mudança depois dele invalidaria a lista.
+ */
+async function prepararSemInternet() {
+  const lista = {};
+  const itens = await readdir(DIST, { recursive: true, withFileTypes: true });
+  for (const item of itens.filter((i) => i.isFile())) {
+    const caminho = join(item.parentPath, item.name);
+    const hash = createHash("sha256").update(await readFile(caminho)).digest("hex").slice(0, 16);
+    lista[relative(DIST, caminho).replaceAll("\\", "/")] = hash;
+  }
+  await build({
+    entryPoints: [resolve(AQUI, "src/sw.ts")],
+    outfile: join(DIST, "sw.js"),
+    bundle: true,
+    minify: true,
+    format: "iife",
+    target: ALVOS,
+    charset: "utf8",
+    define: { LISTA_DE_ARQUIVOS: JSON.stringify(Object.fromEntries(Object.entries(lista).sort())) },
+  });
+  return Object.keys(lista).length;
+}
+
 async function main() {
   console.log("\nFerramentas de PDF -- build\n");
   // Recomeça do zero: os nomes dos pedaços carregam um hash do conteúdo, e sem
@@ -165,7 +192,8 @@ async function main() {
   for (const f of await readdir(SAIDA_JS)) {
     console.log(`  js/${f.padEnd(49)} ${humano(await tamanhoDe(join(SAIDA_JS, f))).padStart(8)}`);
   }
-  console.log(`\n  site completo: ${humano(await tamanhoDe(DIST))}`);
+  console.log(`\n  sem internet: ${await prepararSemInternet()} arquivos na lista`);
+  console.log(`  site completo: ${humano(await tamanhoDe(DIST))}`);
   console.log("\nok\n");
 }
 

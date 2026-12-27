@@ -8,12 +8,15 @@
       não afrouxe `connect-src` nem `form-action` sem rever essa promessa.
       'wasm-unsafe-eval' é exigido pelo OCR e pela leitura de digitalizações.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; base-uri 'none'; form-action 'none'; manifest-src 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
-    <meta name="description" content="Tarjar, juntar, comprimir, dividir, organizar e numerar PDF, com OCR, sem enviar o arquivo a servidor nenhum.">
+    <meta name="description" content="Tarjar, juntar, comprimir, dividir, organizar, numerar e converter PDF em Markdown, com OCR, sem enviar o arquivo a servidor nenhum.">
     <title>Ferramentas de PDF</title>
     <link rel="icon" type="image/svg+xml" href="icone.svg">
+    <link rel="apple-touch-icon" href="icone-192.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#1D5E57">
     <link rel="stylesheet" href="vendor/fontawesome/css/fontawesome.min.css">
     <link rel="stylesheet" href="vendor/fontawesome/css/solid.min.css">
     <link rel="stylesheet" href="css/tokens.css">

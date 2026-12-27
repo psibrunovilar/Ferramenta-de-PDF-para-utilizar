@@ -131,6 +131,8 @@ body.fpdf-body {
 
 .fpdf-rodape { border-top: 1px solid var(--linha); padding: 16px 0 28px; font-size: 12px; color: var(--tinta-3); }
 .fpdf-rodape a { color: var(--marca); }
+.fpdf-rodape__situacao { margin: 8px 0 0; }
+.fpdf-versao { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 12px; font-size: 13px; color: var(--tinta); }
 
 /* ---------- selo de privacidade ---------- */
 

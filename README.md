@@ -1,5 +1,7 @@
 # Ferramentas de PDF
 
+**Site: https://psibrunovilar.github.io/Ferramenta-de-PDF-para-utilizar/**
+
 Site com dez ferramentas de PDF que funcionam em qualquer computador, sem
 instalação. **O documento é processado no navegador e não é enviado a servidor
 nenhum.**
@@ -21,11 +23,14 @@ A tarja automática é um apoio: confira sempre o documento antes de divulgá-lo
 A conversão para Markdown também deve ser conferida, sobretudo em tabelas
 complexas e em documentos digitalizados. Figuras não são convertidas.
 
+Depois da primeira visita, o site abre também sem internet: o navegador guarda
+os arquivos do site (cerca de 10 MB), nunca os documentos.
+
 ## Situação
 
 - [x] Fase 1: as nove ferramentas como site
 - [x] Fase 2: PDF para Markdown
-- [ ] Fase 3: publicação e uso sem conexão
+- [x] Fase 3: publicação e uso sem conexão
 
 ## Desenvolvimento
 
@@ -45,6 +50,9 @@ Chromium de verdade e exige o Playwright instalado.
 - `src/lib/`: núcleo que processa os PDFs
 - `src/ui/`: interface
 - `tests/`: verificações
+
+Cada mudança na `main` é testada e publicada no GitHub Pages por
+`.github/workflows/publicar.yml`.
 
 ## Licença
 

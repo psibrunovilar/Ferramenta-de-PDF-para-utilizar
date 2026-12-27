@@ -3,7 +3,7 @@
  *
  * Roteia por FRAGMENTO (`#/juntar`), nao por caminho: e uma página so, e o
  * fragmento nunca vai para servidor nenhum. Uma ferramenta por vez fica montada
- * -- as nove coexistindo segurariam facilmente centenas de megabytes de
+ * -- todas coexistindo segurariam facilmente centenas de megabytes de
  * documentos ja fechados.
  */
 
@@ -11,6 +11,7 @@ import { CATALOGO, porSlug, type ItemCatalogo } from "@/ui/catalogo";
 import { el, icone, repor } from "@/ui/dom";
 import { recursoDoSite } from "@/plataforma/recursos";
 import { lerRota, montarHash } from "@/ui/rota";
+import { criarSemInternet } from "@/ui/semInternet";
 import type { FerramentaMontada } from "@/ui/moldura";
 
 const TITULO_BASE = "Ferramentas de PDF";
@@ -18,6 +19,8 @@ const TITULO_BASE = "Ferramentas de PDF";
 /** Onde está o código deste site: a AGPL exige oferecê-lo a quem o usa. */
 const CODIGO_FONTE = "https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar";
 const CODIGO_ORIGEM = "https://github.com/SEI-Pro/sei-pro";
+
+const semInternet = criarSemInternet();
 
 const conteudo = el("main", { class: "fpdf-conteudo", id: "conteudo" });
 
@@ -81,6 +84,7 @@ const rodape = el(
     ". Criado a partir do projeto ",
     el("a", { href: CODIGO_ORIGEM, target: "_blank", rel: "noopener noreferrer" }, "SEI Pro"),
     ", sem vínculo oficial com ele.",
+    semInternet.situacao,
   ),
 );
 
@@ -98,8 +102,7 @@ let montada: FerramentaMontada | null = null;
  *
  * A afirmação é verificável: a política de segurança do `index.html` só permite
  * conexão com o próprio site, que é estático e não tem para onde receber
- * arquivo. NÃO dizer que funciona sem internet enquanto não houver cache
- * offline: as ferramentas são baixadas sob demanda.
+ * arquivo. O uso sem internet é informado no rodapé, e só depois de pronto.
  */
 function selo(): HTMLElement {
   return el(
@@ -113,12 +116,12 @@ function selo(): HTMLElement {
         "p",
         {},
         el("strong", {}, "Tudo acontece no seu computador. "),
-        "Nenhum arquivo é enviado para servidor nenhum — nem nosso, nem de terceiros. O processamento roda inteiro no seu navegador: a internet só é usada para carregar esta página.",
+        "Nenhum arquivo é enviado para servidor nenhum — nem nosso, nem de terceiros. O processamento roda inteiro no seu navegador: a internet só é usada para baixar o próprio site.",
       ),
       el(
         "p",
         {},
-        "Nada é guardado: ao fechar esta aba, os documentos saem da memória. Este site não registra o que você abriu, não usa cookies e não envia estatísticas de uso.",
+        "Nenhum documento é guardado: ao fechar esta aba, eles saem da memória. O navegador guarda só os arquivos do próprio site, para abrir sem internet. Este site não registra o que você abriu, não usa cookies e não envia estatísticas de uso.",
       ),
     ),
   );
@@ -198,12 +201,13 @@ async function rotear() {
 
 function iniciar() {
   document.body.classList.add("fpdf", "fpdf-body");
-  document.body.append(cabecalho, barra, conteudo, rodape);
+  document.body.append(cabecalho, barra, semInternet.aviso, conteudo, rodape);
 
   window.addEventListener("hashchange", () => void rotear());
   window.addEventListener("beforeunload", () => montada?.destruir());
 
   void rotear();
+  void semInternet.iniciar();
 }
 
 if (document.readyState === "loading") {
