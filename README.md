@@ -1,6 +1,6 @@
 # PDF Fácil
 
-**Site: https://psibrunovilar.github.io/Ferramenta-de-PDF-para-utilizar/**
+**Site: https://psibrunovilar.github.io/pdf-facil/**
 
 Site com dez ferramentas de PDF que funcionam em qualquer computador, sem
 instalação. **O documento é processado no navegador e não é enviado a servidor

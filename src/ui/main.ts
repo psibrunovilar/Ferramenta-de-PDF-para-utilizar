@@ -17,7 +17,7 @@ import type { FerramentaMontada } from "@/ui/moldura";
 const TITULO_BASE = "PDF Fácil";
 
 /** Onde está o código deste site: a AGPL exige oferecê-lo a quem o usa. */
-const CODIGO_FONTE = "https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar";
+const CODIGO_FONTE = "https://github.com/psibrunovilar/pdf-facil";
 const CODIGO_ORIGEM = "https://github.com/SEI-Pro/sei-pro";
 
 const semInternet = criarSemInternet();

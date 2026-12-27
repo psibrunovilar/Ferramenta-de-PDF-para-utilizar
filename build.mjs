@@ -123,7 +123,7 @@ async function empacotar() {
     charset: "utf8",
     logLevel: "warning",
     banner: {
-      js: "/* GERADO por build.mjs. NAO EDITE. AGPL-3.0: https://github.com/psibrunovilar/ferramenta-de-pdf-para-utilizar */",
+      js: "/* GERADO por build.mjs. NAO EDITE. AGPL-3.0: https://github.com/psibrunovilar/pdf-facil */",
     },
   };
 
